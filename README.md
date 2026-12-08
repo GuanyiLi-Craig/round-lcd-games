@@ -1,0 +1,69 @@
+# Round LCD games
+
+Small MicroPython games for the Waveshare RP2040-Touch-LCD-1.28: a 240 x 240 round screen with a
+6-axis motion sensor (QMI8658) on an RP2040. The games are played by tilting and shaking the board.
+
+## Games
+
+| Game | How to play |
+|---|---|
+| [Gap Glider](games/gap_glider/) | Tilt to fly a bird through the gaps; it speeds up every 15 points. |
+
+## Set up
+
+1. Flash MicroPython for the plain Raspberry Pi Pico (tested with v1.29.0, `RPI_PICO-20260824-v1.29.0.uf2`):
+   hold BOOT, press RESET, and copy the `.uf2` to the RPI-RP2 drive.
+2. With the board on USB, copy everything over and restart it:
+
+```bash
+tools/deploy.sh
+```
+
+`main.py` starts the game named in `GAME`. `tools/deploy.sh gap_glider` copies only that game (plus
+the drivers and `main.py`). Set `PICO_PORT` if the board isn't the first `/dev/cu.usbmodem*`.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `main.py` | runs at power-up: starts the game named in `GAME` |
+| `games/<name>/<name>.py` | one game per folder; copied to the board's root as `<name>.py` |
+| `lib/gc9a01.py` | display driver (GC9A01, SPI1 at 62.5 MHz) |
+| `lib/qmi8658.py` | motion sensor driver (I2C1, address 0x6B) |
+| `tools/pyb.py` | runs code and copies files over USB (MicroPython raw REPL, standard library only) |
+| `tools/deploy.sh` | copies drivers, games and `main.py` to the board, then restarts it |
+| `tools/screenshot.py` | draws a frame on the board and saves its frame buffer as a PNG |
+
+## Adding a game
+
+- Make `games/<name>/<name>.py` with a `main()` that runs the game. Don't start playing on import:
+  `main.py` calls `main()`, and `tools/screenshot.py` imports the module to draw single frames.
+- Draw into a 240 x 240 RGB565 `framebuf` kept in a global `buf` and send it with `lcd.show(buf)`.
+  Colours come from `gc9a01.rgb(r, g, b)`. Only the circle of radius 120 is visible, so keep text
+  inside it.
+- `lcd.show(buf, between, rows=40)` calls `between()` while the frame goes out (about 30 ms), so
+  the motion sensor can be read without waiting for the screen.
+- The screen has no working touch; use tilt and shakes. Sensor axes on this board: screen-up is the
+  sensor's -X, screen-right is -Y, out of the screen is -Z.
+- This unit's sensor reads about 2.4 deg/s on the gyro when still and about 1.13 g at rest, so
+  measure both at start-up (see `_rest()` in Gap Glider).
+- Keep saved data in `<name>_best.txt` or similar, so games don't overwrite each other's files.
+- Add a row to the Games table above.
+
+Screenshots without a camera, for checking a layout:
+
+```bash
+uv run --no-project --with pillow python tools/screenshot.py gap_glider "draw_scene(0, 0, []); draw_bird(0, 0); hud(7, 0, 1)" hud.png
+```
+
+## Board notes
+
+- Pins, from Waveshare's schematic: LCD DC GP8, CS GP9, CLK GP10, MOSI GP11, SDO GP12, RST GP13,
+  backlight GP25; motion sensor and touch on I2C1 SDA GP6 / SCL GP7; touch INT GP21, RST GP22;
+  battery ADC GP29.
+- **GP12 (the panel's SDO line) must be driven high.** Left at the power-on pull-down, the panel
+  ignores its whole init and stays black after a cold boot (only the backlight glows). The driver
+  does this.
+- MicroPython 1.29 clocks the SPI block at 48 MHz, which caps SPI at 24 MHz. The driver switches it
+  to the 125 MHz system clock to get 62.5 MHz. Pass `GC9A01(fast_spi=False)` to skip that.
+- A soft reset doesn't reset pins or clocks, so check display changes with a real power cycle.
