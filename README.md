@@ -3,6 +3,10 @@
 Small MicroPython games for the Waveshare RP2040-Touch-LCD-1.28: a 240 x 240 round screen with a
 6-axis motion sensor (QMI8658) on an RP2040. The games are played by tilting and shaking the board.
 
+![Gap Glider promo](games/gap_glider/media/gap_glider_promo.gif)
+
+[Watch the full promo video (MP4, 36 s)](games/gap_glider/media/gap_glider_promo.mp4)
+
 ## Games
 
 | Game | How to play |
@@ -33,6 +37,8 @@ the drivers and `main.py`). Set `PICO_PORT` if the board isn't the first `/dev/c
 | `tools/pyb.py` | runs code and copies files over USB (MicroPython raw REPL, standard library only) |
 | `tools/deploy.sh` | copies drivers, games and `main.py` to the board, then restarts it |
 | `tools/screenshot.py` | draws a frame on the board and saves its frame buffer as a PNG |
+| `tools/sim/` | runs a game on a computer: fake display, motion sensor and clock (needs numpy) |
+| `tools/promo/` | makes a promo video from a simulated game |
 
 ## Adding a game
 
@@ -55,6 +61,20 @@ Screenshots without a camera, for checking a layout:
 ```bash
 uv run --no-project --with pillow python tools/screenshot.py gap_glider "draw_scene(0, 0, []); draw_bird(0, 0); hud(7, 0, 1)" hud.png
 ```
+
+## Simulator and promo video
+
+`tools/sim/board.py` stands in for the board (framebuf, display, motion sensor, `machine` and a
+virtual clock), so a game's file runs unchanged in desktop Python and every frame it sends is
+recorded. `tools/sim/gap_glider_play.py` plays Gap Glider with an autopilot that tilts the
+simulated board. The promo video is made from that run:
+
+```bash
+uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tools/promo/gap_glider_promo.py
+```
+
+It writes `games/gap_glider/media/gap_glider_promo.mp4` (1920 x 1080) and the GIF above. The
+simulator draws shapes close to, but not pixel-exact with, MicroPython's framebuf.
 
 ## Board notes
 

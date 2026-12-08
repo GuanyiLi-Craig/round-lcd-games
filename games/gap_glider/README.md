@@ -2,6 +2,11 @@
 
 A tilt-controlled side-scroller: fly a little bird through the gaps.
 
+![Gap Glider promo](media/gap_glider_promo.gif)
+
+[Full promo video (MP4)](media/gap_glider_promo.mp4), made from a simulated game with
+`tools/promo/gap_glider_promo.py`.
+
 The bird stays in the middle; blocks scroll in from the right and tilting the board slides the
 world up or down past it. Tip the top edge up to climb, down to sink; don't touch the spiky
 ceiling or the ground. The 3-2-1 countdown takes however you're holding the board as level.
