@@ -490,8 +490,8 @@ def shake_hint(phase):
 
 
 # Shake to restart (same detector as Gap Glider): the accelerometer minus its slow average.
-RESTART_JOLT = 1.6    # g: one shake stroke (hard: picking it up or a tap is well under 1 g)
-RESTART_STROKES = 4   # strokes needed ...
+RESTART_JOLT = 1.1    # g: one shake stroke (a firm shake; handling the board stays under this)
+RESTART_STROKES = 3   # strokes needed ...
 RESTART_WINDOW = 1.6  # ... within this many seconds
 
 

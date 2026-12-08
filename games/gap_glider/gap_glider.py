@@ -562,8 +562,8 @@ def shake_hint(phase):
 
 # Shake to restart: the accelerometer minus its slow average (gravity) is the jolt. Measured on
 # this board: holding still < 0.15 g, gentle shaking 0.8-2.8 g, hard shaking 3-6 g.
-RESTART_JOLT = 1.6    # g: one shake stroke (hard: picking it up or a tap is well under 1 g)
-RESTART_STROKES = 4   # strokes needed ...
+RESTART_JOLT = 1.1    # g: one shake stroke (a firm shake; handling the board stays under this)
+RESTART_STROKES = 3   # strokes needed ...
 RESTART_WINDOW = 1.6  # ... within this many seconds
 
 

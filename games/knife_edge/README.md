@@ -13,7 +13,7 @@ while round blast doors (bevelled rims, hazard chevrons, bolts) come at you out 
 turn the board until the wings line up with it. Bars on the rim
 show the next slot's angle long before the wall is close, and turn green (with the slot's
 outline) when the wings fit; the small white ticks show where your wing tips point. Touch a wall
-and you crash. Shake the board hard (4 strong strokes within 1.6 s) for a BOOM and the next round.
+and you crash. Shake the board hard (3 strong strokes within 1.6 s) for a BOOM and the next round.
 Left lying still on the score screen, the screen dims after 20 s and goes into power-saving mode (backlight and display off) after 60 s; pick the board up to wake it.
 
 - Hold the board up, facing you. Lying flat it can't tell which way it's turned ("hold it up").
