@@ -13,7 +13,8 @@ motion sensor, plain RP2040, MicroPython 1.29). Played by tilting, turning and s
 
 - `games/<name>/<name>.py` (plus helpers such as `knife_edge_scene.py`) and a README per game;
   the board gets every file in its root.
-- `lib/`: `gc9a01.py` (display), `qmi8658.py` (sensor), `screen.py` (the one frame buffer).
+- `lib/`: `gc9a01.py` (display), `qmi8658.py` (sensor), `screen.py` (the frame buffer and a
+  4.6 KB `scratch` buffer, both allocated before a game loads).
 - `main.py`: starts `GAME`, logs any error to `error_log.txt` on the board, then restarts.
   The repo's copy says `gap_glider`; the board's copy may name another game. Leave that as it is.
 - `tools/`: `pyb.py` (run code / copy files over USB, standard library only), `deploy.sh`,
@@ -39,6 +40,9 @@ uv run --no-project --with pillow python tools/screenshot.py knife_edge "<draw c
 - **Import `screen` before a game.** The 115 KB frame buffer needs one free block, and compiling a
   big game first fragments the heap (`MemoryError ... allocating 115200 bytes`). Never allocate a
   second frame buffer. A game file must compile in the ~108 KB left: past ~25 KB of source, split it.
+- **No buffers of more than a few hundred bytes once a game is loaded.** By then the heap is in
+  small pieces: allocating 2.3 KB for each new score crashed Knife Edge before the 20th door, and
+  even 4.6 KB failed at import. Allocate such buffers in `lib/screen.py` (`screen.scratch`) and reuse them.
 - **No hardware floating point.** Floats cost ~20 us and allocate. Use integer fixed point and
   `@micropython.viper` for per-row or per-point maths; precompute colours and tables at import.
 - framebuf's C fills (~73 ns/pixel) beat viper pixel loops (~270 ns/pixel): viper works out the

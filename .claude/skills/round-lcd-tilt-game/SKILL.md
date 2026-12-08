@@ -33,6 +33,9 @@ code: raw sensor values are too noisy and biased to steer with directly.
   (`MemoryError ... allocating 115200 bytes`). So `main.py` imports `screen` before the game, and
   a game file must still compile in the ~108 KB left after the buffer: past about 25 KB of source,
   split it (Knife Edge keeps its drawing in `knife_edge_scene.py`).
+- Once a game is running, don't allocate buffers bigger than a few hundred bytes: the heap is in
+  small pieces, and a 2.3 KB image made for each new score crashed Knife Edge mid-run. Reuse
+  `screen.scratch` (4.6 KB, allocated before the game loads) or add a buffer to `lib/screen.py`.
 - framebuf's C fills (`fill`, `ellipse`, `hline`, `fill_rect`) run at about 73 ns a pixel; a viper
   loop writing pixels through `ptr16` is about 270 ns. Use viper for the maths (spans, rotation)
   and hand big areas to framebuf.

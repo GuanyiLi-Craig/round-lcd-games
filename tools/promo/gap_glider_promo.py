@@ -257,8 +257,12 @@ def device_frame(fr):
 DEVICE_POS = (680, 540)           # centre of the device on the canvas
 
 
+LIFT = 9.0                        # px the hands raise the board per degree of tilt (the bird climbs)
+
+
 def place_device(canvas, fr, t, alpha=1.0, offset=(0, 0)):
     cx, cy = DEVICE_POS[0] + offset[0], DEVICE_POS[1] + offset[1]
+    cy -= int((fr["pitch"] - LEVEL_ANGLE) * LIFT)     # tip up and lift together, as a hand does
     if fr["shaking"]:
         cy += int(22 * math.sin(t * 2 * math.pi * 4))
         cx += int(6 * math.sin(t * 2 * math.pi * 8))

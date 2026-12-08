@@ -11,6 +11,7 @@ holding it as level. Every 10 walls is a new level: faster walls and tighter slo
 level 3 the slots spin as they come. Level 5 is the top. Shake the board to play again.
 """
 import array
+import gc
 import math
 import random
 import time
@@ -18,7 +19,7 @@ import framebuf
 import micropython
 from machine import Pin, I2C
 from gc9a01 import WIDTH, HEIGHT, rgb
-from screen import lcd, buf, fb
+from screen import lcd, buf, fb, scratch
 from knife_edge_scene import *                    # world, colours, tunnel, doors, jet
 from knife_edge_scene import _rotate
 from qmi8658 import QMI8658, GYRO_LSB_PER_DPS, ACC_LSB_PER_G
@@ -263,15 +264,17 @@ def guide(slot_ang, plane_ang, ok):
 
 
 _score_img = [None, None, 0]      # [score shown, framebuf, width]: the big digits, drawn once
+# The digits go in screen.scratch, allocated before the game loads: a fresh 2-5 KB block for
+# every point failed with MemoryError in long sessions, once the heap was cut into small pieces.
 
 
 def hud(score, lv):
-    s = str(score)
+    s = str(min(score, 9999))
     pill(CX, 8, max(44, len(s) * 24 + 20), 32, PANEL)
     if _score_img[0] != score:
+        gc.collect()                  # once per door: keeps the heap tidy, ~2 ms
         w = len(s) * 24
-        b = bytearray(w * 24 * 2)
-        img = framebuf.FrameBuffer(b, w, 24, framebuf.RGB565)
+        img = framebuf.FrameBuffer(scratch, w, 24, framebuf.RGB565)
         img.fill(PANEL)
         px, _ = _pixels(s)
         for x, y in px:

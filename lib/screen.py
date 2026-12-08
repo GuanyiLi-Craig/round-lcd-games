@@ -9,3 +9,8 @@ lcd = GC9A01(brightness=0.8)
 gc.collect()
 buf = bytearray(WIDTH * HEIGHT * 2)
 fb = framebuf.FrameBuffer(buf, WIDTH, HEIGHT, framebuf.RGB565)
+
+# Scratch space for small images a game redraws while playing (e.g. big score digits: up to
+# 4 digits of 24 x 24). Allocated here, before any game is compiled, for the same reason: later
+# the heap is in small pieces and even a few KB can fail.
+scratch = bytearray(4 * 24 * 24 * 2)
