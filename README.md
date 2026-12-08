@@ -12,8 +12,16 @@ Small MicroPython games for the Waveshare RP2040-Touch-LCD-1.28: a 240 x 240 rou
 | Game | How to play |
 |---|---|
 | [Gap Glider](games/gap_glider/) | Tilt to fly a bird through the gaps; it speeds up every 15 points. |
+| [Knife Edge](games/knife_edge/) | Turn the board like a wheel to fly a plane's wings through slots in the walls. |
 
 ## Set up
+
+With [Claude Code](https://claude.com/claude-code): open this folder, plug in the board and ask
+"set up my board". The `setup-board` skill (`.claude/skills/setup-board/`) finds the board,
+flashes MicroPython if needed (you press two buttons once), copies the games, checks the screen
+and motion sensor with `tools/check_board.py`, and starts a game.
+
+By hand:
 
 1. Flash MicroPython for the plain Raspberry Pi Pico (tested with v1.29.0, `RPI_PICO-20260824-v1.29.0.uf2`):
    hold BOOT, press RESET, and copy the `.uf2` to the RPI-RP2 drive.
@@ -36,6 +44,7 @@ the drivers and `main.py`). Set `PICO_PORT` if the board isn't the first `/dev/c
 | `lib/qmi8658.py` | motion sensor driver (I2C1, address 0x6B) |
 | `tools/pyb.py` | runs code and copies files over USB (MicroPython raw REPL, standard library only) |
 | `tools/deploy.sh` | copies drivers, games and `main.py` to the board, then restarts it |
+| `tools/check_board.py` | runs on the board: test screen, motion sensor readings, installed games |
 | `tools/screenshot.py` | draws a frame on the board and saves its frame buffer as a PNG |
 | `tools/sim/` | runs a game on a computer: fake display, motion sensor and clock (needs numpy) |
 | `tools/promo/` | makes a promo video from a simulated game |

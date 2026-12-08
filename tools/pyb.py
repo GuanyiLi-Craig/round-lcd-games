@@ -4,11 +4,14 @@ python3 tools/pyb.py exec "print(1+1)" [timeout_s]
 python3 tools/pyb.py run script.py [timeout_s]      run a local file on the Pico without saving it
 python3 tools/pyb.py put local_file remote_name     copy a file to the Pico
 python3 tools/pyb.py get remote_name local_file     copy a file from the Pico
-Set PICO_PORT to override the serial port (default: first /dev/cu.usbmodem*).
+Set PICO_PORT to override the serial port (default: first /dev/cu.usbmodem* or /dev/ttyACM*).
 """
 import glob, os, sys, termios, time, select
 
-PORT = os.environ.get("PICO_PORT") or (sorted(glob.glob("/dev/cu.usbmodem*")) or ["/dev/cu.usbmodem101"])[0]
+# macOS names the board /dev/cu.usbmodem*, Linux /dev/ttyACM*. Windows isn't supported (no termios):
+# use mpremote there, see .claude/skills/setup-board/SKILL.md.
+PORT = os.environ.get("PICO_PORT") or (sorted(glob.glob("/dev/cu.usbmodem*")) + sorted(glob.glob("/dev/ttyACM*"))
+                                       or ["/dev/cu.usbmodem101"])[0]
 
 
 class Pyb:
