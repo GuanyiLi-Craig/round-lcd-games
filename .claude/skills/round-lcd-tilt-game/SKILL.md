@@ -25,17 +25,27 @@ code: raw sensor values are too noisy and biased to steer with directly.
   functions using integers (fixed point, e.g. x 256) and let `fb.hline`/`fill_rect` do the
   filling (see `_wall_rows` in Knife Edge: 145 ms down to 9 ms). Time each drawing step on the
   board before optimising; the simulator can't tell you this.
-- MicroPython 1.29 on a plain RP2040: ~200 KB RAM free. One 240 x 240 frame buffer is 115 KB, so
-  keep exactly one, allocate it once, and avoid creating objects per frame in hot loops.
+- MicroPython 1.29 on a plain RP2040: ~220 KB RAM free. One 240 x 240 frame buffer is 115 KB, so
+  keep exactly one (`lib/screen.py`), allocate it once, and avoid creating objects per frame in
+  hot loops.
+- **Memory order matters.** The board compiles a whole .py file at once. Compile a big game first
+  and its bytecode is spread over the heap, leaving no 115 KB block for the buffer
+  (`MemoryError ... allocating 115200 bytes`). So `main.py` imports `screen` before the game, and
+  a game file must still compile in the ~108 KB left after the buffer: past about 25 KB of source,
+  split it (Knife Edge keeps its drawing in `knife_edge_scene.py`).
+- framebuf's C fills (`fill`, `ellipse`, `hline`, `fill_rect`) run at about 73 ns a pixel; a viper
+  loop writing pixels through `ptr16` is about 270 ns. Use viper for the maths (spans, rotation)
+  and hand big areas to framebuf.
+- The screen is round: nothing past radius ~121 from the centre shows, so skip drawing it.
 
 ## Repo conventions
 
-- One game per folder: `games/<name>/<name>.py`, plus `games/<name>/README.md`. The board gets it
-  as `/<name>.py`.
+- One game per folder: `games/<name>/<name>.py` (plus helper files such as
+  `<name>_scene.py`), and `games/<name>/README.md`. The board gets them in its root.
 - The module defines `main()` and does **not** start playing on import (end the file with
   `if __name__ == "__main__": main()`). `main.py` calls `main()`; the screenshot tool and the
   simulator import the module to call its drawing functions.
-- Keep the frame in a module-level `buf` with `fb = framebuf.FrameBuffer(buf, 240, 240, framebuf.RGB565)`.
+- Draw into the shared frame buffer: `from screen import lcd, buf, fb` (never allocate your own).
 - Colours via `gc9a01.rgb(r, g, b)` (it byte-swaps for the panel; don't build RGB565 by hand).
 - Save files with the game's name in them (`<name>_best.txt`) so games don't clobber each other.
 - Tuning constants (speeds, angles, thresholds) go at the top of the file with a comment each.
@@ -44,9 +54,7 @@ code: raw sensor values are too noisy and biased to steer with directly.
 ## Game loop skeleton
 
 ```python
-lcd = GC9A01(brightness=0.8)
-buf = bytearray(WIDTH * HEIGHT * 2)
-fb = framebuf.FrameBuffer(buf, WIDTH, HEIGHT, framebuf.RGB565)
+from screen import lcd, buf, fb          # main.py imports screen first, so the buffer fits
 imu = QMI8658(I2C(1, scl=Pin(7), sda=Pin(6), freq=400_000))
 
 def main():
@@ -105,8 +113,10 @@ def main():
 ## Checking your work
 
 1. Deploy: `tools/deploy.sh <name>` (set `GAME = "<name>"` in `main.py` to start it at power-up).
-2. Errors: `python3 tools/pyb.py run games/<name>/<name>.py 15` runs it for 15 s and prints any
-   traceback (a timeout at the end just means it was still running).
+2. Errors: `python3 tools/pyb.py exec "import screen, <name>; <name>.main()" 15` runs the
+   deployed game for 15 s and prints any traceback (a timeout at the end just means it was still
+   running). Import `screen` first, as `main.py` does, or a big game may not find room for the
+   frame buffer.
 3. Look at a screen without a camera:
    `uv run --no-project --with pillow python tools/screenshot.py <name> "<calls to your drawing functions>" out.png`
    then read the PNG. Check every screen this way, especially text near the edge.

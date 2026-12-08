@@ -7,7 +7,7 @@ set -e
 cd "$(dirname "$0")/.."
 if [ $# -gt 0 ]; then
     games=""
-    for g in "$@"; do games="$games games/$g/$g.py"; done
+    for g in "$@"; do games="$games $(ls games/$g/*.py)"; done
 else
     games=$(ls games/*/*.py)
 fi

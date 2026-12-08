@@ -6,6 +6,8 @@ simulated run is exact and repeatable however fast the computer is. Every frame 
 is recorded with its virtual time.
 """
 import math
+import importlib.util
+import os
 import sys
 import types
 
@@ -131,21 +133,30 @@ class FrameBuffer:
                 y1 += sy
 
     def ellipse(self, cx, cy, xr, yr, c, f=False, m=15):
+        """m picks quadrants like MicroPython: bit 0 top-right, 1 top-left, 2 bottom-left, 3 bottom-right."""
         cx, cy, xr, yr = int(cx), int(cy), int(xr), int(yr)
         if xr <= 0 or yr <= 0:
             return self._rect(cx - xr, cy - yr, 2 * xr + 1, 2 * yr + 1, c)
         half = [int(round(xr * math.sqrt(max(0.0, 1 - (dy / (yr + 0.4)) ** 2)))) for dy in range(yr + 1)]
+
+        def span(x0, x1, y):                           # x0..x1 on row y, clipped to the chosen quadrants
+            top = y <= cy
+            for lo, hi, bit in ((x0, cx, 2 if top else 4), (cx, x1, 1 if top else 8)):
+                a, b = max(x0, lo), min(x1, hi)
+                if m & bit and a <= b:
+                    self._rect(a, y, b - a + 1, 1, c)
+
         if f:
             for dy in range(-yr, yr + 1):
                 d = half[abs(dy)]
-                self._rect(cx - d, cy + dy, 2 * d + 1, 1, c)
+                span(cx - d, cx + d, cy + dy)
             return
         for dy in range(-yr, yr + 1):              # outline: join each row's edge to the next row's
             d = half[abs(dy)]
             nxt = half[min(yr, abs(dy) + 1)] if abs(dy) < yr else d
-            span = max(1, d - nxt)
-            self._rect(cx - d, cy + dy, span, 1, c)
-            self._rect(cx + d - span + 1, cy + dy, span, 1, c)
+            w = max(1, d - nxt)
+            span(cx - d, cx - d + w - 1, cy + dy)
+            span(cx + d - w + 1, cx + d, cy + dy)
 
     def poly(self, x, y, coords, c, f=False):
         pts = [(x + coords[i], y + coords[i + 1]) for i in range(0, len(coords), 2)]
@@ -338,7 +349,7 @@ def _make_micropython():
     m.const = lambda v: v
     builtins.ptr16 = lambda b: np.frombuffer(b, dtype="<u2")
     builtins.ptr8 = lambda b: np.frombuffer(b, dtype=np.uint8)
-    builtins.ptr32 = lambda b: np.frombuffer(b, dtype="<u4")
+    builtins.ptr32 = lambda b: np.frombuffer(b, dtype="<i4")   # viper reads 32-bit words as signed int
     return m
 
 
@@ -350,6 +361,10 @@ def install(pose, rng):
     sys.modules["gc9a01"] = _make_gc9a01()
     sys.modules["qmi8658"] = _make_qmi8658(pose, rng)
     sys.modules["time"] = _make_time()
+    spec = importlib.util.spec_from_file_location(        # the real lib/screen.py, on the fakes above
+        "screen", os.path.join(os.path.dirname(__file__), "..", "..", "lib", "screen.py"))
+    sys.modules["screen"] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sys.modules["screen"])
 
 
 def to_rgb(glass):

@@ -2,8 +2,9 @@
 
 Turn the board like a steering wheel to fly a jet through the slots in blast doors.
 
-You fly a jet down a long sci-fi tunnel, seen from behind: ribs and warning lamps rush past and
-round blast doors come at you out of the distance. Each door has one narrow slot at some angle:
+You fly a jet down the inside of a huge spaceship, seen from behind: banded hull plating, ribs
+with warning lamps and vents, and glowing conduits with light pulses racing along them rush past,
+while round blast doors (bevelled rims, hazard chevrons, bolts) come at you out of the distance. Each door has one narrow slot at some angle:
 turn the board until the wings line up with it. Bars on the rim
 show the next slot's angle long before the wall is close, and turn green (with the slot's
 outline) when the wings fit; the small white ticks show where your wing tips point. Touch a wall
@@ -26,13 +27,27 @@ gyro's Z axis gives the same turn smoothly but drifts. The game integrates the g
 accelerometer pull it back, trusting it less as the board lies flatter. See the motion filtering
 notes in `.claude/skills/round-lcd-tilt-game/references/motion-filtering.md`.
 
+## Files
+
+- `knife_edge.py`: input, game rules, screens.
+- `knife_edge_scene.py`: the tunnel, the doors and the jet. It's a separate file so each one
+  compiles in the memory left once the 115 KB frame buffer exists (`lib/screen.py` allocates that
+  first; `main.py` imports it before the game).
+
 ## Speed
 
-The walls are drawn row by row with the slot cut out, so you see the walls behind through it. In
-plain MicroPython that took 145 ms for a close wall (no hardware floating point on the RP2040);
-`_wall_rows` is a viper function working in fixed point that fills each row with two `hline`s,
-which brings a whole frame to about 57 ms (17 fps). The tunnel's colours are worked out once at
-start-up, and the jet and the rim marks are turned with integer maths in viper (`_rotate`).
+A frame takes about 63 ms in play (median; 16 fps), the flat-coloured tunnel before it took 59.
+
+- The doors are drawn row by row with the slot cut out, so you see the doors behind through it.
+  In plain MicroPython that took 145 ms for a close door (no hardware floating point on the
+  RP2040); `_wall_rows` is a viper function in fixed point that fills each row with two `hline`s.
+- The hazard stripe is one viper scan-fill (`_hazard_fill`); its slopes are worked out once per
+  edge, not per row.
+- All faded colours (16 fog steps per colour) are worked out at start-up, and the ribs' sizes use
+  integer maths: a few float operations per rib cost 3 ms a frame.
+- Nothing is drawn beyond radius 121 (`VIS`): the glass is round, so the corners never show.
+- framebuf's own fills are about 4 times faster per pixel than a viper loop writing pixels, so
+  large areas are left to `fill`, `ellipse` and `hline`.
 
 ## Run it
 

@@ -77,8 +77,8 @@ except Exception as e:
     problems.append("motion sensor")
     print("motion sensor: FAIL", repr(e))
 
-skip = ("main.py", "boot.py", "gc9a01.py", "qmi8658.py")
-games = sorted(f[:-3] for f in os.listdir() if f.endswith(".py") and f not in skip)
+skip = ("main.py", "boot.py", "gc9a01.py", "qmi8658.py", "screen.py")
+games = sorted(f[:-3] for f in os.listdir() if f.endswith(".py") and f not in skip and not f.endswith("_scene.py"))
 print("games on the board:", ", ".join(games) or "none")
 try:
     main = open("main.py").read()

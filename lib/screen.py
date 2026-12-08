@@ -1,0 +1,11 @@
+# The display and the one frame buffer every game draws into.
+# Import this before a game module (main.py does): the 240 x 240 RGB565 buffer needs one free
+# 115 KB block, and compiling a big game first scatters its bytecode across the heap.
+import gc
+import framebuf
+from gc9a01 import GC9A01, WIDTH, HEIGHT
+
+lcd = GC9A01(brightness=0.8)
+gc.collect()
+buf = bytearray(WIDTH * HEIGHT * 2)
+fb = framebuf.FrameBuffer(buf, WIDTH, HEIGHT, framebuf.RGB565)

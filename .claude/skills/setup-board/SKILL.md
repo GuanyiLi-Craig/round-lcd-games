@@ -112,7 +112,7 @@ plain Windows use mpremote (the official MicroPython tool) through uv; the board
 
 ```bash
 uv run --with mpremote mpremote devs                                   # find the COM port
-uv run --with mpremote mpremote connect COM5 cp lib/gc9a01.py lib/qmi8658.py games/gap_glider/gap_glider.py games/knife_edge/knife_edge.py main.py :
+uv run --with mpremote mpremote connect COM5 cp lib/gc9a01.py lib/qmi8658.py lib/screen.py games/gap_glider/gap_glider.py games/knife_edge/knife_edge.py games/knife_edge/knife_edge_scene.py main.py :
 uv run --with mpremote mpremote connect COM5 run tools/check_board.py
 uv run --with mpremote mpremote connect COM5 reset
 ```

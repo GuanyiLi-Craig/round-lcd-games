@@ -39,9 +39,10 @@ the drivers and `main.py`). Set `PICO_PORT` if the board isn't the first `/dev/c
 | Path | What |
 |---|---|
 | `main.py` | runs at power-up: starts the game named in `GAME` |
-| `games/<name>/<name>.py` | one game per folder; copied to the board's root as `<name>.py` |
+| `games/<name>/*.py` | one game per folder (`<name>.py`, plus any helper files); copied to the board's root |
 | `lib/gc9a01.py` | display driver (GC9A01, SPI1 at 62.5 MHz) |
 | `lib/qmi8658.py` | motion sensor driver (I2C1, address 0x6B) |
+| `lib/screen.py` | the display and the one 115 KB frame buffer, allocated before a game loads |
 | `tools/pyb.py` | runs code and copies files over USB (MicroPython raw REPL, standard library only) |
 | `tools/deploy.sh` | copies drivers, games and `main.py` to the board, then restarts it |
 | `tools/check_board.py` | runs on the board: test screen, motion sensor readings, installed games |
@@ -58,7 +59,7 @@ plus how to filter the motion sensor's noisy data for steering
 
 - Make `games/<name>/<name>.py` with a `main()` that runs the game. Don't start playing on import:
   `main.py` calls `main()`, and `tools/screenshot.py` imports the module to draw single frames.
-- Draw into a 240 x 240 RGB565 `framebuf` kept in a global `buf` and send it with `lcd.show(buf)`.
+- Draw into the shared frame buffer (`from screen import lcd, buf, fb`) and send it with `lcd.show(buf)`.
   Colours come from `gc9a01.rgb(r, g, b)`. Only the circle of radius 120 is visible, so keep text
   inside it.
 - `lcd.show(buf, between, rows=40)` calls `between()` while the frame goes out (about 30 ms), so

@@ -30,8 +30,10 @@ def play(crash_at=24, seed=5, max_s=240):
     board.clock.us = 0
     board.display.frames.clear()
     pose = board.Pose(pitch=HOLD_PITCH)
-    saved = {n: sys.modules.get(n) for n in ("framebuf", "machine", "gc9a01", "qmi8658", "time", "micropython")}
+    saved = {n: sys.modules.get(n) for n in ("framebuf", "machine", "gc9a01", "qmi8658", "time", "micropython", "screen", "knife_edge_scene")}
     board.install(pose, rng)
+    sys.modules.pop("knife_edge_scene", None)            # re-import it on this run's fakes
+    sys.path.insert(0, os.path.join(ROOT, "games", "knife_edge"))
     spec = importlib.util.spec_from_file_location(
         "knife_edge", os.path.join(ROOT, "games", "knife_edge", "knife_edge.py"))
     g = importlib.util.module_from_spec(spec)

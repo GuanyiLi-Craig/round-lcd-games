@@ -2,7 +2,7 @@
 
 uv run --no-project --with pillow python tools/screenshot.py GAME "DRAW CODE" out.png
 
-GAME is the module on the board (e.g. gap_glider); it must keep its frame in a global `buf` and
+GAME is the module on the board (e.g. gap_glider); it must draw into screen.buf (`from screen import buf`) and
 not start playing on import (start it from main() only). DRAW CODE runs with everything from the
 game imported, e.g.:
 
@@ -20,10 +20,14 @@ from PIL import Image, ImageDraw
 game, code, out = sys.argv[1:4]
 script = f"""
 import ubinascii
+import screen          # the frame buffer first, as main.py does
 from {game} import *
 {code}
-for i in range(0, len(buf), 3000):
-    print(ubinascii.b2a_base64(buf[i:i+3000]).decode().strip())
+import gc
+mv = memoryview(buf)                   # small chunks, no copies: the heap is tight once a game is loaded
+for i in range(0, len(buf), 1200):
+    gc.collect()
+    print(ubinascii.b2a_base64(mv[i:i+1200]).decode().strip())
 print("END")
 """
 tmp = out + ".py"

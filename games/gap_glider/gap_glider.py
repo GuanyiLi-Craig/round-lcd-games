@@ -17,7 +17,8 @@ import time
 import array
 import framebuf
 from machine import Pin, I2C
-from gc9a01 import GC9A01, WIDTH, HEIGHT, rgb
+from gc9a01 import WIDTH, HEIGHT, rgb
+from screen import lcd, buf, fb
 from qmi8658 import QMI8658, GYRO_LSB_PER_DPS, ACC_LSB_PER_G
 
 # Controls
@@ -66,9 +67,6 @@ GRASS = rgb(70, 190, 80)
 PANEL = rgb(22, 26, 54)
 EDGE = rgb(46, 56, 100)
 
-lcd = GC9A01(brightness=0.8)
-buf = bytearray(WIDTH * HEIGHT * 2)
-fb = framebuf.FrameBuffer(buf, WIDTH, HEIGHT, framebuf.RGB565)
 imu = QMI8658(I2C(1, scl=Pin(7), sda=Pin(6), freq=400_000))
 
 # ---------------------------------------------------------------- input
