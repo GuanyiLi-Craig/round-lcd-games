@@ -12,6 +12,12 @@ you're doing. Don't ask the user to type commands.
 
 Work from the repo root. Commands below are for macOS and Linux; for Windows see the end.
 
+## 0. A brand-new Mac
+
+Cloning and the tools need `git` and `python3`. Check with `git --version; python3 --version`.
+If either is missing, run `xcode-select --install` and ask the user to click **Install** in the
+window macOS opens (a few minutes), then carry on. Nothing else needs installing.
+
 ## 1. Find the board
 
 ```bash
@@ -65,13 +71,12 @@ python3 tools/pyb.py exec "import sys; print(sys.implementation)" 10
 tools/deploy.sh            # drivers, every game in games/, and main.py; then restarts the board
 ```
 
-The game that starts at power-up is `GAME` in `main.py` (`gap_glider` by default). List the
-games from the table in `README.md` with one line each and ask which one they want first if
-they haven't said. To switch later without editing the repo's `main.py`:
+The game that starts at power-up is `GAME` in `main.py` (`gap_glider` by default). If the user
+named a game, use it; otherwise list the games from the table in `README.md` with one line each
+and ask. To start a different one, name it (this deploys it and makes it the one that starts):
 
 ```bash
-python3 tools/pyb.py exec "open('main.py','w').write('GAME = \"knife_edge\"\n__import__(GAME).main()\n')" 10
-python3 tools/pyb.py exec "import machine; machine.reset()" 5      # "Device not configured" here is normal
+tools/deploy.sh knife_edge
 ```
 
 ## 5. Check everything works

@@ -4,6 +4,36 @@ Small MicroPython games for the Waveshare RP2040-Touch-LCD-1.28: a 240 x 240 rou
 6-axis motion sensor (QMI8658) on an RP2040. The games are played by tilting, turning and shaking
 the board.
 
+## Quick start: MacBook + Claude Code
+
+[![Watch: from box to playing (1 minute)](media/setup_with_mac.jpg)](media/setup_with_mac.mp4)
+
+1. Get a **Waveshare RP2040-Touch-LCD-1.28** and a USB-C cable that carries data (not charge-only).
+2. Plug the board into your MacBook.
+3. Install [Claude Code](https://claude.com/claude-code) and sign in. Then in Terminal:
+
+```bash
+mkdir games && cd games
+```
+
+```bash
+claude
+```
+
+4. Paste this prompt:
+
+```text
+Clone https://github.com/GuanyiLi-Craig/round-lcd-games here, then follow .claude/skills/setup-board/SKILL.md in it to set up my Waveshare RP2040-Touch-LCD-1.28, which is plugged into this Mac. Deploy the games, start Knife Edge, and tell me how to play.
+```
+
+5. Approve the commands it asks to run. On a new board it also asks to download MicroPython, then
+   asks you to hold **BOOT**, press and release **RESET**, and let go of BOOT. At the end it asks
+   whether the screen shows coloured rings and HELLO, then Knife Edge starts.
+
+To play Gap Glider first, change the game's name in the prompt.
+
+## Games
+
 ![Knife Edge promo](games/knife_edge/media/knife_edge_promo.gif)
 
 ![Gap Glider promo](games/gap_glider/media/gap_glider_promo.gif)
@@ -11,19 +41,17 @@ the board.
 Full promo videos: [Knife Edge (MP4, 40 s)](games/knife_edge/media/knife_edge_promo.mp4) ·
 [Gap Glider (MP4, 36 s)](games/gap_glider/media/gap_glider_promo.mp4)
 
-## Games
-
 | Game | How to play |
 |---|---|
 | [Gap Glider](games/gap_glider/) | Tilt to fly a bird through the gaps; it speeds up every 15 points. |
 | [Knife Edge](games/knife_edge/) | Turn the board like a wheel to fly a jet through the slots in a spaceship's blast doors. |
 
-## Set up
+## Set up in an existing clone
 
-With [Claude Code](https://claude.com/claude-code): open this folder, plug in the board and ask
+Open the folder in [Claude Code](https://claude.com/claude-code), plug in the board and ask
 "set up my board". The `setup-board` skill (`.claude/skills/setup-board/`) finds the board,
-flashes MicroPython if needed (you press two buttons once), copies the games, checks the screen
-and motion sensor with `tools/check_board.py`, and starts a game.
+flashes MicroPython if needed, copies the games, checks the screen and motion sensor with
+`tools/check_board.py`, and starts a game.
 
 By hand:
 
@@ -35,8 +63,8 @@ By hand:
 tools/deploy.sh
 ```
 
-`main.py` starts the game named in `GAME`. `tools/deploy.sh gap_glider` copies only that game (plus
-the drivers and `main.py`). Set `PICO_PORT` if the board isn't the first `/dev/cu.usbmodem*`.
+`main.py` starts the game named in `GAME`. `tools/deploy.sh knife_edge` copies only that game (plus
+the drivers and `main.py`) and makes it the one that starts. Set `PICO_PORT` if the board isn't the first `/dev/cu.usbmodem*`.
 
 ## Layout
 
@@ -92,9 +120,11 @@ from those runs; drawn hands hold the board and move it exactly as the autopilot
 ```bash
 uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tools/promo/gap_glider_promo.py
 uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tools/promo/knife_edge_promo.py
+uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tools/promo/setup_video.py
 ```
 
-Each writes `games/<name>/media/<name>_promo.mp4` (1920 x 1080) and the GIF above. The simulator
+The first two write `games/<name>/media/<name>_promo.mp4` (1920 x 1080) and the GIF above; the
+third writes the setup video in `media/`. The simulator
 draws shapes close to, but not pixel-exact with, MicroPython's framebuf.
 
 ## Board notes

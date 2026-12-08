@@ -62,6 +62,8 @@ uv run --no-project --with pillow python tools/screenshot.py knife_edge "<draw c
   become numpy views). If a game uses a new MicroPython feature, add it to the fake.
 - Promo videos: `tools/promo/<name>_promo.py` (also needs `imageio-ffmpeg`). Shared backdrop,
   device, hands and captions are in `gap_glider_promo.py`. Look at extracted frames before committing.
+- `tools/promo/setup_video.py` makes the setup video. Its `PROMPT` and the README's prompt must
+  stay identical, and both must match what the setup-board skill does.
 
 ## Conventions
 
