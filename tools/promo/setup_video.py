@@ -1,9 +1,9 @@
-"""The "from box to playing" video: setting the board up from a MacBook with Claude Code.
+"""The "from box to playing" video: setting the board up from a MacBook with the Claude app.
 
     uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tools/promo/setup_video.py
 
 Writes media/setup_with_mac.mp4 (1920x1080, 30 fps) and media/setup_with_mac.jpg (the picture the
-README links from). Everything is drawn here: the laptop and terminal are illustrations, the
+README links from). Everything is drawn here: the laptop and the app window are illustrations, the
 gameplay at the end is the real knife_edge.py in the simulator. PROMPT must match README.md.
 """
 import math
@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -23,18 +23,12 @@ W, H, FPS = gp.W, gp.H, gp.FPS
 OUT = os.path.join(HERE, "..", "..", "media")
 ease, font = gp.ease, gp.font
 GREEN = (90, 220, 130)
+INK = (40, 38, 34)
 CORAL = (232, 140, 100)
 
 PROMPT = ("Clone https://github.com/GuanyiLi-Craig/round-lcd-games here, then follow "
           ".claude/skills/setup-board/SKILL.md in it to set up my Waveshare RP2040-Touch-LCD-1.28, "
           "which is plugged into this Mac. Deploy the games, start Knife Edge, and tell me how to play.")
-
-
-def mono(size, bold=False):
-    try:
-        return ImageFont.truetype("/System/Library/Fonts/Menlo.ttc", size, index=1 if bold else 0)
-    except OSError:
-        return ImageFont.load_default(size)
 
 
 def centred(d, text, f, y, color, cx=W // 2):
@@ -87,7 +81,7 @@ def paste_c(canvas, layer, cx, cy, alpha=1.0):
 def scene_title(c, d, t):
     title = gp.pixel_text("FROM BOX TO PLAYING", 8, gp.YELLOW)
     c.alpha_composite(title, ((W - title.width) // 2, 250))
-    centred(d, "Set up the round LCD games with a MacBook and Claude Code", font(46, "medium"), 380, gp.WHITE)
+    centred(d, "Set up the round LCD games with a MacBook and the Claude app", font(46, "medium"), 380, gp.WHITE)
     paste_c(c, small_screen(kp_frames_still(), 340), W / 2, 700 + 8 * math.sin(t * 3))
 
 
@@ -144,67 +138,98 @@ def scene_plug(c, d, t):
     paste_c(c, small_screen(screen, 340), *dev)
 
 
-TERM = (260, 260, 1660, 960)
+WIN = (200, 260, 1720, 970)               # the app window
+MAIN_X = 500                              # right of its sidebar
+BOX = (MAIN_X + 20, 720, 1690, 940)       # the prompt box
 
 
-def terminal(d, lines, size=30):
-    """A terminal window. lines: (text, colour, bold)."""
-    x0, y0, x1, y1 = TERM
-    d.rounded_rectangle(TERM, 20, fill=(14, 17, 30), outline=(70, 76, 100), width=2)
+def app_window(d, tab="Code"):
+    """A simplified picture of the Claude desktop app: tabs in a sidebar, the conversation beside it."""
+    x0, y0, x1, y1 = WIN
+    d.rounded_rectangle(WIN, 22, fill=(250, 249, 245), outline=(120, 120, 130), width=2)
+    d.rounded_rectangle((x0, y0, MAIN_X, y1), 22, fill=(238, 235, 226))
+    d.rectangle((MAIN_X - 24, y0 + 2, MAIN_X, y1 - 2), fill=(238, 235, 226))
     for i, col in enumerate(((255, 95, 87), (254, 188, 46), (40, 200, 64))):
-        d.ellipse((x0 + 24 + i * 34, y0 + 20, x0 + 44 + i * 34, y0 + 40), fill=col)
-    centred(d, "Terminal", font(24, "demi"), y0 + 14, gp.MUTED)
-    y = y0 + 84
-    for text, col, bold in lines:
-        d.text((x0 + 40, y), text, font=mono(size, bold), fill=col)
-        y += int(size * 1.62)
+        d.ellipse((x0 + 24 + i * 34, y0 + 22, x0 + 44 + i * 34, y0 + 42), fill=col)
+    d.text((x0 + 36, y0 + 78), "Claude", font=font(40, "bold"), fill=CORAL)
+    for i, name in enumerate(("Chat", "Code")):
+        y = y0 + 160 + i * 70
+        if name == tab:
+            d.rounded_rectangle((x0 + 20, y, MAIN_X - 20, y + 56), 12, fill=(218, 213, 200))
+        d.text((x0 + 44, y + 10), name, font=font(30, "demi"), fill=INK)
 
 
-def typed(text, t, start, cps):
-    return text[:max(0, int((t - start) * cps))]
+def chip(d, x, y, text, on=False):
+    f = font(26, "demi")
+    w = f.getlength(text) + 40
+    d.rounded_rectangle((x, y, x + w, y + 44), 22, fill=(255, 228, 190) if on else (238, 235, 226),
+                        outline=CORAL if on else (200, 196, 186), width=2)
+    d.text((x + 20, y + 7), text, font=f, fill=INK)
+    return x + w + 14
+
+
+def prompt_box(d, lines, folder="Select folder", hot=None, caret=False):
+    d.rounded_rectangle(BOX, 20, fill=(255, 255, 255), outline=(190, 186, 176), width=2)
+    x0, y0 = BOX[0] + 28, BOX[1] + 16
+    f = font(27, "regular")
+    if not lines:
+        d.text((x0, y0), "Type a request" + ("  |" if caret else ""), font=f, fill=(150, 146, 138))
+    for i, ln in enumerate(lines):
+        d.text((x0, y0 + i * 36), ln, font=f, fill=INK)
+    x = chip(d, x0, BOX[3] - 56, "Local", hot == "local")
+    chip(d, x, BOX[3] - 56, folder, hot == "folder")
+
+
+def cursor(d, x, y):
+    d.polygon([(x, y), (x, y + 40), (x + 10, y + 31), (x + 18, y + 47), (x + 26, y + 43), (x + 18, y + 28),
+               (x + 30, y + 28)], fill=(255, 255, 255), outline=(0, 0, 0))
+
+
+def glide(p, q, u):
+    k = ease(u)
+    return p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k
 
 
 def scene_claude(c, d, t):
-    header(d, 3, "Start Claude Code", "Install it once from claude.com/claude-code and sign in, then open Terminal")
-    a = "mkdir games && cd games"
-    b = "claude"
-    lines = [("% " + typed(a, t, 0.5, 18), gp.WHITE, False)]
-    if t > 2.1:
-        lines.append(("% " + typed(b, t, 2.3, 10), gp.WHITE, False))
-    if t > 3.4:
-        lines += [("", gp.WHITE, False), ("Claude Code", CORAL, True),
-                  ("> " + ("_" if int(t * 2) % 2 else " "), gp.WHITE, False)]
-    terminal(d, lines)
-
-
-def wrap_chars(text, n):
-    out, cur = [], ""
-    for w in text.split(" "):
-        while len(w) > n:                       # a long URL or path: break it
-            take = n - len(cur) - (1 if cur else 0)
-            out.append((cur + " " if cur else "") + w[:take])
-            w, cur = w[take:], ""
-        if len(cur) + len(w) + (1 if cur else 0) <= n:
-            cur = (cur + " " + w) if cur else w
-        else:
-            out.append(cur)
-            cur = w
-    return out + [cur]
-
-
-PROMPT_LINES = wrap_chars(PROMPT, 68)
+    header(d, 3, "Open the Claude app", "Install it on your Mac and sign in (the Code tab needs a paid plan)")
+    code = t > 1.4
+    app_window(d, "Code" if code else "Chat")
+    chat_x = MAIN_X + 60
+    if not code:
+        d.text((chat_x, 360), "How can I help you today?", font=font(40, "medium"), fill=INK)
+    else:
+        d.text((chat_x, 360), "1.  Click the Code tab", font=font(34, "demi"), fill=INK)
+        if t > 2.2:
+            d.text((chat_x, 420), "2.  Choose Local", font=font(34, "demi"), fill=INK)
+        if t > 3.4:
+            d.text((chat_x, 480), "3.  Open folder… and make a new one, such as games", font=font(34, "demi"), fill=INK)
+        prompt_box(d, [], folder="games" if t > 4.6 else "Select folder",
+                   hot="local" if 2.2 < t < 3.4 else ("folder" if t >= 3.4 else None), caret=t > 4.8 and int(t * 2) % 2 == 0)
+    tab_pt, local_pt, folder_pt = (300, 505), (BOX[0] + 80, BOX[3] - 40), (BOX[0] + 220, BOX[3] - 40)
+    if t < 2.0:
+        cursor(d, *glide((760, 700), tab_pt, t / 1.3))
+    elif t < 3.2:
+        cursor(d, *glide(tab_pt, local_pt, (t - 2.0) / 0.5))
+    else:
+        cursor(d, *glide(local_pt, folder_pt, (t - 3.2) / 0.5))
 
 
 def scene_prompt(c, d, t):
-    header(d, 4, "Paste this one prompt", "It's in the README, ready to copy")
-    n = int(max(0.0, t - 0.5) * 75)
-    lines = [("Claude Code", CORAL, True), ("", gp.WHITE, False)]
-    for i, ln in enumerate(PROMPT_LINES):
-        if n <= 0:
-            break
-        lines.append((("> " if i == 0 else "  ") + ln[:n], gp.WHITE, False))
-        n -= len(ln)
-    terminal(d, lines, 32)
+    header(d, 4, "Paste this one prompt", "It's in the README, ready to copy. Then press Enter.")
+    app_window(d)
+    lines = gp.wrap(PROMPT, font(27, "regular"), BOX[2] - BOX[0] - 130)
+    sent = t > 5.2
+    if not sent:
+        n = len(PROMPT) if t > 1.2 else 0            # pasted in one go
+        d.text((MAIN_X + 60, 360), "games", font=font(40, "medium"), fill=INK)
+        prompt_box(d, lines if n else [], folder="games", caret=int(t * 2) % 2 == 0)
+    else:
+        y = 380
+        d.rounded_rectangle((MAIN_X + 60, y - 24, 1670, y + len(lines) * 40 + 10), 20, fill=(238, 235, 226))
+        for ln in lines:
+            d.text((MAIN_X + 90, y), ln, font=font(27, "regular"), fill=INK)
+            y += 40
+        prompt_box(d, [], folder="games")
 
 
 WORK = [(0.4, "Cloning round-lcd-games"),
@@ -233,26 +258,32 @@ def scene_work(c, d, t):
             on = u > (0.8, 1.8, 4.4)[i]
             d.text((1340, 520 + i * 70), s, font=font(36, "demi"), fill=gp.WHITE if on else (90, 98, 130))
         return
-    header(d, 5, "Claude does the rest", "Approve the commands it asks to run")
-    lines = [("Claude Code", CORAL, True), ("", gp.WHITE, False)]
+    header(d, 5, "Claude does the rest", "If it asks before running a command, allow it")
+    app_window(d)
+    f = font(30, "regular")
+    x, y = MAIN_X + 60, 330
     for i, (at, text) in enumerate(WORK):
         if t < at:
             break
         until = WORK[i + 1][0] if i + 1 < len(WORK) else at + 1.2
-        done = t >= until
-        mark = "[ok] " if done else "[" + "|/-\\"[int(t * 8) % 4] + "]  "
-        lines.append((mark + text, GREEN if done else gp.WHITE, False))
+        if t >= until:
+            d.ellipse((x, y + 6, x + 30, y + 36), fill=(46, 150, 90))
+            d.line([(x + 7, y + 21), (x + 13, y + 28), (x + 23, y + 14)], fill=(255, 255, 255), width=4)
+        else:
+            a0 = (t * 360) % 360
+            d.arc((x + 2, y + 8, x + 28, y + 34), a0, a0 + 260, fill=CORAL, width=4)
+        d.text((x + 48, y), text, font=f, fill=INK)
+        y += 56
     if t > 12.4:
-        lines += [("", gp.WHITE, False), ("Do you see coloured rings and HELLO on the screen?", gp.YELLOW, True)]
-        if t > 13.2:
-            lines.append(("> yes", gp.WHITE, False))
-    terminal(d, lines, 30)
+        d.text((x, 668), "Do you see coloured rings and HELLO on the screen?", font=font(32, "demi"), fill=INK)
+    typing = 13.2 < t
+    prompt_box(d, ["yes"] if typing else [], folder="games")
     if 11.6 < t:
         a = ease((t - 11.6) / 0.5)
         screen = hello_screen() if t < 14.4 else kp_frames_still()
-        paste_c(c, small_screen(screen, 330), 1440, 510, a)
+        paste_c(c, small_screen(screen, 310), 1470, 480, a)
     d = ImageDraw.Draw(c)
-    centred(d, "Illustration: Claude's own messages will be worded differently.", font(22, "regular"), 1000, (100, 108, 140))
+    centred(d, "Illustration of the app: its layout and Claude's wording will differ.", font(22, "regular"), 1000, (130, 138, 170))
 
 
 def scene_end(c, d, t):

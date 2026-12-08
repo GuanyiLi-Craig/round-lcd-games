@@ -4,29 +4,24 @@ Small MicroPython games for the Waveshare RP2040-Touch-LCD-1.28: a 240 x 240 rou
 6-axis motion sensor (QMI8658) on an RP2040. The games are played by tilting, turning and shaking
 the board.
 
-## Quick start: MacBook + Claude Code
+## Quick start: MacBook + Claude app
 
 [![Watch: from box to playing (1 minute)](media/setup_with_mac.jpg)](media/setup_with_mac.mp4)
 
+No Terminal needed.
+
 1. Get a **Waveshare RP2040-Touch-LCD-1.28** and a USB-C cable that carries data (not charge-only).
 2. Plug the board into your MacBook.
-3. Install [Claude Code](https://claude.com/claude-code) and sign in. Then in Terminal:
-
-```bash
-mkdir games && cd games
-```
-
-```bash
-claude
-```
-
+3. Install the [Claude desktop app](https://code.claude.com/docs/en/desktop-quickstart) and sign
+   in. Click the **Code** tab (it needs a paid Claude plan; the Chat tab can't reach the board),
+   choose **Local**, then **Open folder…** and make a new empty folder, such as `games`.
 4. Paste this prompt:
 
 ```text
 Clone https://github.com/GuanyiLi-Craig/round-lcd-games here, then follow .claude/skills/setup-board/SKILL.md in it to set up my Waveshare RP2040-Touch-LCD-1.28, which is plugged into this Mac. Deploy the games, start Knife Edge, and tell me how to play.
 ```
 
-5. Approve the commands it asks to run. On a new board it also asks to download MicroPython, then
+5. If Claude asks before running a command, allow it. On a new board it also asks to download MicroPython, then
    asks you to hold **BOOT**, press and release **RESET**, and let go of BOOT. At the end it asks
    whether the screen shows coloured rings and HELLO, then Knife Edge starts.
 
