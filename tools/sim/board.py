@@ -242,13 +242,16 @@ GYRO_LSB_PER_DPS = 32
 
 class Pose:
     """How the simulated hand holds the board. `target` is where the hand is heading (degrees the
-    top edge is raised); the board follows with a short lag, like a real wrist. `jolt` adds a
-    shake (in g, along the screen-up axis)."""
+    top edge is raised); the board follows with a short lag, like a real wrist. `roll_target` is
+    the same for turning the board in its own plane like a steering wheel (degrees, clockwise as
+    the player sees the screen). `jolt` adds a shake (in g, along the screen-up axis)."""
 
     def __init__(self, pitch=35.0, lag=0.09):
         self.pitch = self.target = pitch
         self.lag = lag
         self.rate = 0.0
+        self.roll = self.roll_target = 0.0
+        self.roll_rate = 0.0
         self.jolt = 0.0
         self.t = 0
         self.wobble = 0.15          # degrees of hand tremor
@@ -272,16 +275,24 @@ def _make_qmi8658(pose, rng):
                 pose.pitch += (pose.target - pose.pitch) * min(1.0, dt / pose.lag)
                 pose.pitch += rng.gauss(0, pose.wobble) * min(1.0, dt * 30)
                 pose.rate = (pose.pitch - old) / dt
+                old = pose.roll
+                pose.roll += (pose.roll_target - pose.roll) * min(1.0, dt / pose.lag)
+                pose.roll += rng.gauss(0, pose.wobble) * min(1.0, dt * 30)
+                pose.roll_rate = (pose.roll - old) / dt
             p = math.radians(pose.pitch)
+            q = math.radians(pose.roll)
             g = ACC_LSB_PER_G
             jolt = pose.jolt
             if pose.shake[0] <= clock.us < pose.shake[1]:
                 jolt = 2.2 * math.sin(clock.us / 1e6 * 2 * math.pi * 4)   # 4 shakes a second
-            ax = -g * math.sin(p) - jolt * g + rng.gauss(0, 20)
+            # Gravity's push (up, 1 g) in board axes: screen-up -X, screen-right -Y, out -Z.
+            ax = -g * math.sin(p) * math.cos(q) - jolt * g + rng.gauss(0, 20)
+            ay = g * math.sin(p) * math.sin(q) + rng.gauss(0, 20)
             az = -g * math.cos(p) + rng.gauss(0, 20)
             gy = -pose.rate * GYRO_LSB_PER_DPS + rng.gauss(0, 3)
+            gz = pose.roll_rate * GYRO_LSB_PER_DPS + rng.gauss(0, 3)    # clockwise turn reads +Z
             clip = lambda v: max(-32768, min(32767, int(v)))
-            return (clip(ax), clip(rng.gauss(0, 20)), clip(az), clip(rng.gauss(0, 3)), clip(gy), clip(rng.gauss(0, 3)))
+            return (clip(ax), clip(ay), clip(az), clip(rng.gauss(0, 3)), clip(gy), clip(gz))
 
     m.QMI8658 = QMI8658
     return m
@@ -310,8 +321,22 @@ def _make_machine():
     return m
 
 
+def _make_micropython():
+    """viper/native compile to machine code on the board; here they're plain Python. The
+    pointer casts viper code uses (ptr16(buf)) become numpy views onto the same bytes."""
+    import builtins
+    m = types.ModuleType("micropython")
+    m.viper = m.native = lambda f: f
+    m.const = lambda v: v
+    builtins.ptr16 = lambda b: np.frombuffer(b, dtype="<u2")
+    builtins.ptr8 = lambda b: np.frombuffer(b, dtype=np.uint8)
+    builtins.ptr32 = lambda b: np.frombuffer(b, dtype="<u4")
+    return m
+
+
 def install(pose, rng):
-    """Replace the board modules. The game's  is the virtual clock."""
+    """Replace the board modules. The game's `time` is the virtual clock."""
+    sys.modules["micropython"] = _make_micropython()
     sys.modules["framebuf"] = _make_framebuf()
     sys.modules["machine"] = _make_machine()
     sys.modules["gc9a01"] = _make_gc9a01()

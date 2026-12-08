@@ -30,7 +30,7 @@ def play(crash_at=17, seed=7, max_s=180):
     random.seed(seed)
     board.clock.us = 0
     pose = board.Pose(pitch=22.0)
-    saved = {n: sys.modules.get(n) for n in ("framebuf", "machine", "gc9a01", "qmi8658", "time")}
+    saved = {n: sys.modules.get(n) for n in ("framebuf", "machine", "gc9a01", "qmi8658", "time", "micropython")}
     board.install(pose, rng)
     spec = importlib.util.spec_from_file_location(
         "gap_glider", os.path.join(ROOT, "games", "gap_glider", "gap_glider.py"))

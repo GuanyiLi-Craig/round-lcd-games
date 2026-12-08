@@ -125,6 +125,19 @@ def sample():
     pitch = wrap(pitch)
     return gy, abs(gx) + abs(gy) + abs(gz)
 
+def reset_pitch():
+    """Start the angle afresh from the accelerometer. Shaking the board to restart (and the
+    crash before it) can leave the filtered angle off, so every countdown starts from here."""
+    global pitch, _t_last
+    sx = sz = 0
+    for _ in range(8):
+        r = imu.read_raw()
+        sx += r[0]
+        sz += r[2]
+        time.sleep_ms(2)
+    pitch = acc_angle(sx, sz)
+    _t_last = time.ticks_us()
+
 # ---------------------------------------------------------------- big text
 
 _glyphs = {}
@@ -312,13 +325,16 @@ def hits(bx, by, r, x0, y0, x1, y1):
 
 
 STEADY_DPS = 25.0     # summed gyro rate below which the board counts as held steady
+LEVEL_FROM = 1.5      # s into the 3 s countdown from which the grip is averaged as level
 
 
 def countdown(best, scroll, cam):
-    """3-2-1 while averaging how the player holds the board; returns that pitch as level.
+    """3-2-1 while averaging how the player holds the board over its last 1.5 s; returns that
+    pitch as level, so the bird starts the round centred however the board is held.
     Also re-measures the gyro's zero offset, using only the moments the board is steady."""
     global gyro_bias
     pitch_sum, gsum, ng, n = 0.0, 0, 0, 0
+    reset_pitch()
     ref = pitch
     t0 = time.ticks_ms()
     steady = True
@@ -328,7 +344,7 @@ def countdown(best, scroll, cam):
             break
         gy, motion = sample()
         steady = motion < STEADY_DPS * GYRO_LSB_PER_DPS
-        if el > 0.8:          # ignore the first moment, hands are still settling
+        if el > LEVEL_FROM:   # level = how the board is held at the end of the countdown
             pitch_sum += wrap(pitch - ref)
             n += 1
             if steady:

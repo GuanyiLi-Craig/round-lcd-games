@@ -33,6 +33,12 @@ def acc_angle(ax, az):
   true magnitude of g.
 - For side-to-side tilt (right edge raised) use the screen-right axis instead:
   `math.degrees(math.atan2(-ay, -az))`. The same filter below applies with the gyro's X axis.
+- For turning the board in its own plane like a steering wheel (held up, facing the player):
+  `math.degrees(math.atan2(ay, -ax))`, 0 when upright, growing clockwise as the player sees it;
+  the gyro's **+Z** reads the same clockwise turn. Gravity only says something about this turn
+  when the board is held up, so weight the correction by the share of gravity across the screen,
+  `upright = (ax*ax + ay*ay) / (ax*ax + ay*ay + az*az)`: skip it below ~0.15 (flat on a table:
+  tell the player to hold it up) and scale `k` by `min(1, 2 * upright)`. See Knife Edge.
 - **Check signs on the board** before trusting a formula: print the angle and the gyro value
   while tipping the board by hand; tipping one way must make both the angle go up and the
   integrated gyro go up. Flip a sign if not.
@@ -134,7 +140,10 @@ and to decide when to accept "level".
 
 ## 7. Level and the control mapping
 
-- Level = average filtered angle during the countdown after the first ~0.8 s (hands settle),
+- At the start of each countdown, set the angle straight from a few averaged accelerometer
+  readings (`reset_pitch()` / `reset_roll()`): the crash and the restart shake leave the filter off.
+- Level = average filtered angle over the countdown's last 1.5 s (hands have settled, and it's
+  how the player holds the board as the round starts),
   averaged as `wrap(pitch - ref)` offsets around a reference so ±180 can't break the average.
 - `tilt = wrap(pitch - level)`; flip the sign with an `INVERT` setting if the game needs it.
 - Position control: `target = clamp(tilt / MAX_TILT, -1.15, 1.15) * range`, then

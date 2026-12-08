@@ -19,6 +19,12 @@ code: raw sensor values are too noisy and biased to steer with directly.
 - This unit's sensor is biased: the gyro reads about 2.4 deg/s on Y when still, and the
   accelerometer reads about 1.13 g at rest. Measure both at start-up; never hard-code them.
 - One sensor read over I2C takes about 0.66 ms.
+- **No hardware floating point.** Every float operation is a slow software call plus a memory
+  allocation (~20 us). A per-row loop over the screen in plain Python costs 0.5 ms a row: a
+  full-screen effect took 145 ms in Knife Edge. Move such loops into `@micropython.viper`
+  functions using integers (fixed point, e.g. x 256) and let `fb.hline`/`fill_rect` do the
+  filling (see `_wall_rows` in Knife Edge: 145 ms down to 9 ms). Time each drawing step on the
+  board before optimising; the simulator can't tell you this.
 - MicroPython 1.29 on a plain RP2040: ~200 KB RAM free. One 240 x 240 frame buffer is 115 KB, so
   keep exactly one, allocate it once, and avoid creating objects per frame in hot loops.
 
@@ -68,8 +74,10 @@ def main():
   (`target = tilt / MAX_TILT * range`, then ease towards it), not to how fast it moves. With speed
   control a 1 degree error in the "level" angle makes it drift forever, and players read that as
   "up/down sometimes doesn't work". Gap Glider uses 16 degrees for the full range.
-- Take "level" from how the player holds the board during a 3-2-1 countdown (average the filtered
-  angle after the first ~0.8 s). Show whether they're steady (see the reference) and use only the
+- Take "level" from how the player holds the board during a 3-2-1 countdown: restart the
+  filtered angle from the accelerometer when the countdown begins (the crash and the restart
+  shake leave it off), then average it over the countdown's last 1.5 s so the player starts
+  centred. Show whether they're steady (see the reference) and use only the
   steady moments to measure the gyro offset.
 - Ease towards the target with `x += (target - x) * min(1, dt * FOLLOW)` (FOLLOW ~ 10-15 per
   second). That removes remaining jitter without feeling laggy.
