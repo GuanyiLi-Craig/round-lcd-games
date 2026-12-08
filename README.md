@@ -1,18 +1,22 @@
 # Round LCD games
 
 Small MicroPython games for the Waveshare RP2040-Touch-LCD-1.28: a 240 x 240 round screen with a
-6-axis motion sensor (QMI8658) on an RP2040. The games are played by tilting and shaking the board.
+6-axis motion sensor (QMI8658) on an RP2040. The games are played by tilting, turning and shaking
+the board.
+
+![Knife Edge promo](games/knife_edge/media/knife_edge_promo.gif)
 
 ![Gap Glider promo](games/gap_glider/media/gap_glider_promo.gif)
 
-[Watch the full promo video (MP4, 36 s)](games/gap_glider/media/gap_glider_promo.mp4)
+Full promo videos: [Knife Edge (MP4, 40 s)](games/knife_edge/media/knife_edge_promo.mp4) ·
+[Gap Glider (MP4, 36 s)](games/gap_glider/media/gap_glider_promo.mp4)
 
 ## Games
 
 | Game | How to play |
 |---|---|
 | [Gap Glider](games/gap_glider/) | Tilt to fly a bird through the gaps; it speeds up every 15 points. |
-| [Knife Edge](games/knife_edge/) | Turn the board like a wheel to fly a plane's wings through slots in the walls. |
+| [Knife Edge](games/knife_edge/) | Turn the board like a wheel to fly a jet through the slots in a spaceship's blast doors. |
 
 ## Set up
 
@@ -77,19 +81,21 @@ Screenshots without a camera, for checking a layout:
 uv run --no-project --with pillow python tools/screenshot.py gap_glider "draw_scene(0, 0, []); draw_bird(0, 0); hud(7, 0, 1)" hud.png
 ```
 
-## Simulator and promo video
+## Simulator and promo videos
 
-`tools/sim/board.py` stands in for the board (framebuf, display, motion sensor, `machine` and a
-virtual clock), so a game's file runs unchanged in desktop Python and every frame it sends is
-recorded. `tools/sim/gap_glider_play.py` plays Gap Glider with an autopilot that tilts the
-simulated board. The promo video is made from that run:
+`tools/sim/board.py` stands in for the board (framebuf, display, motion sensor, `machine`, viper
+pointers and a virtual clock), so a game's files run unchanged in desktop Python and every frame
+they send is recorded. `tools/sim/gap_glider_play.py` and `tools/sim/knife_edge_play.py` play
+each game with an autopilot that tilts or turns the simulated board. The promo videos are made
+from those runs; drawn hands hold the board and move it exactly as the autopilot does:
 
 ```bash
 uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tools/promo/gap_glider_promo.py
+uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tools/promo/knife_edge_promo.py
 ```
 
-It writes `games/gap_glider/media/gap_glider_promo.mp4` (1920 x 1080) and the GIF above. The
-simulator draws shapes close to, but not pixel-exact with, MicroPython's framebuf.
+Each writes `games/<name>/media/<name>_promo.mp4` (1920 x 1080) and the GIF above. The simulator
+draws shapes close to, but not pixel-exact with, MicroPython's framebuf.
 
 ## Board notes
 

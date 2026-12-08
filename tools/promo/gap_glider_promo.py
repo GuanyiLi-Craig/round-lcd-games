@@ -140,35 +140,121 @@ def _persp_coeffs(src, dst):
     return np.linalg.solve(np.array(a, float), np.array(b, float)).tolist()
 
 
+def tilt_point(x, y, deg, f=2600.0):
+    """Where a point (x, y from the layer's centre) lands when the layer is tipped by deg."""
+    a = math.radians(deg)
+    k = f / (f - y * math.sin(a))
+    return x * k, y * math.cos(a) * k
+
+
 def tilt_device(layer, deg):
-    """Tip the device about its horizontal axis: top edge away from the viewer for positive deg."""
+    """Tip a square layer about its horizontal axis: top edge away from the viewer for positive deg."""
     if abs(deg) < 0.05:
         return layer
-    f = 2600.0
-    a = math.radians(deg)
+    n = layer.width
+    c = n / 2
     quad = []
-    for x, y in ((-DC, -DC), (DC, -DC), (DC, DC), (-DC, DC)):
-        z = -y * math.sin(a)
-        yy = y * math.cos(a)
-        k = f / (f + z)
-        quad.append((DC + x * k, DC + yy * k))
-    src = [(0, 0), (DEV, 0), (DEV, DEV), (0, DEV)]
-    return layer.transform((DEV, DEV), Image.PERSPECTIVE, _persp_coeffs(src, quad), Image.BICUBIC)
+    for x, y in ((-c, -c), (c, -c), (c, c), (-c, c)):
+        px, py = tilt_point(x, y, deg)
+        quad.append((c + px, c + py))
+    src = [(0, 0), (n, 0), (n, n), (0, n)]
+    return layer.transform((n, n), Image.PERSPECTIVE, _persp_coeffs(src, quad), Image.BICUBIC)
 
 
 DEVICE, GLASS, SHADOW = make_device(), make_glass(), make_shadow()
 
+# ---------------------------------------------------------------- hands
+# Two hands hold the module by its sides, thumbs on the rim, like a small steering wheel. They are
+# drawn on a bigger square layer (HL) round the device, which then tips or turns as a whole; the
+# forearms are drawn on the canvas from the moving wrists to elbows that stay put below the frame.
+HL = 1300
+HC = HL // 2
+HAND_SCALE = 0.86                 # the held device is drawn at this size, leaving room for captions
+SKIN, SKIN_DARK, NAIL = (226, 172, 138), (190, 134, 104), (244, 210, 192)
+SLEEVE, CUFF = (46, 54, 92), (72, 82, 130)
+WRISTS = ((-488, 250), (488, 250))   # wrist points on the HL layer, from its centre
+
+
+def _capsule(d, p0, p1, w, fill):
+    d.line([p0, p1], fill=fill, width=int(w))
+    for x, y in (p0, p1):
+        d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=fill)
+
+
+def make_hands():
+    """(behind, in front): palms and wrists behind the module, thumbs over its rim."""
+    back = Image.new("RGBA", (HL, HL), (0, 0, 0, 0))
+    front = Image.new("RGBA", (HL, HL), (0, 0, 0, 0))
+    db, df = ImageDraw.Draw(back), ImageDraw.Draw(front)
+    for sd in (-1, 1):
+        def P(x, y):
+            return HC + sd * x, HC + y
+
+        def box(x0, y0, x1, y1):
+            (ax, ay), (bx, by) = P(x0, y0), P(x1, y1)
+            return min(ax, bx), ay, max(ax, bx), by
+        _capsule(db, P(482, 150), P(488, 250), 118, SKIN)                 # wrist
+        db.ellipse(box(372, -118, 568, 214), fill=SKIN_DARK)              # palm, shaded outer edge
+        db.ellipse(box(362, -122, 552, 206), fill=SKIN)
+        for i, y in enumerate((-96, -40, 16)):                            # finger knuckles curling behind
+            db.ellipse(box(520, y, 582, y + 58), fill=SKIN_DARK if i % 2 else SKIN)
+        _capsule(df, P(446, 8), P(384, -84), 54, SKIN_DARK)                # thumb along the rim
+        _capsule(df, P(442, 2), P(382, -90), 48, SKIN)
+        df.ellipse(box(368, -104, 398, -76), fill=NAIL)
+        df.ellipse(box(404, -14, 492, 78), fill=SKIN)                      # ball of the thumb
+    return back, front
+
+
+HANDS_BACK, HANDS_FRONT = make_hands()
+
+
+def held(dev):
+    """The device layer (DEV x DEV) in two hands, on an HL x HL layer."""
+    layer = HANDS_BACK.copy()
+    layer.alpha_composite(dev, (HC - DC, HC - DC))
+    layer.alpha_composite(HANDS_FRONT)
+    return layer
+
+
+def place_held(canvas, layer, wrists, cx, cy, alpha=1.0):
+    """Shadow, forearms (wrist to a fixed elbow), then the held device, centred on (cx, cy)."""
+    k = HAND_SCALE
+    sh = SHADOW.resize((int(SHADOW.width * k), int(SHADOW.height * k)))
+    shl = Image.new("RGBA", sh.size, (0, 0, 0, 0))
+    shl.putalpha(sh.point(lambda v: int(v * alpha)))
+    canvas.alpha_composite(shl, (cx - sh.width // 2, cy - sh.height // 2 + 18))
+    arms = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(arms)
+    for (wx, wy), sd in zip(wrists, (-1, 1)):
+        w = (cx + wx * k, cy + wy * k)
+        e = (cx + sd * 470, cy + 780)
+        _capsule(d, w, e, 150 * k, SLEEVE)
+        _capsule(d, w, (w[0] + (e[0] - w[0]) * 0.14, w[1] + (e[1] - w[1]) * 0.14), 158 * k, CUFF)
+    if alpha < 1:
+        arms.putalpha(arms.getchannel("A").point(lambda v: int(v * alpha)))
+    canvas.alpha_composite(arms)
+    n = int(HL * k)
+    layer = layer.resize((n, n), Image.BICUBIC)
+    if alpha < 1:
+        layer.putalpha(layer.getchannel("A").point(lambda v: int(v * alpha)))
+    canvas.alpha_composite(layer, (cx - n // 2, cy - n // 2))
+
+
+TILT_GAIN = 2.6                   # the drawn device tips this many times the board's real tilt
+
 
 def device_frame(fr):
+    """The held device showing this frame, tipped as the hands tip the board; and its wrists."""
     layer = DEVICE.copy()
     rgb = fr["rgb"].astype(np.float32) * min(1.25, fr["bright"] / 0.8)
     screen = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).resize((2 * SCREEN_R,) * 2, Image.NEAREST)
     layer.paste(screen, (DC - SCREEN_R, DC - SCREEN_R), SCREEN_MASK)
     layer.alpha_composite(GLASS)
-    return tilt_device(layer, (fr["pitch"] - LEVEL_ANGLE) * 1.4)
+    deg = (fr["pitch"] - LEVEL_ANGLE) * TILT_GAIN
+    return tilt_device(held(layer), deg), [tilt_point(x, y, deg) for x, y in WRISTS]
 
 
-DEVICE_POS = (720, 540)           # centre of the device on the canvas
+DEVICE_POS = (680, 540)           # centre of the device on the canvas
 
 
 def place_device(canvas, fr, t, alpha=1.0, offset=(0, 0)):
@@ -176,13 +262,8 @@ def place_device(canvas, fr, t, alpha=1.0, offset=(0, 0)):
     if fr["shaking"]:
         cy += int(22 * math.sin(t * 2 * math.pi * 4))
         cx += int(6 * math.sin(t * 2 * math.pi * 8))
-    sh = Image.new("RGBA", SHADOW.size, (0, 0, 0, 0))
-    sh.putalpha(SHADOW.point(lambda v: int(v * alpha)))
-    canvas.alpha_composite(sh, (cx - SHADOW.width // 2, cy - SHADOW.height // 2 + 20))
-    dev = device_frame(fr)
-    if alpha < 1:
-        dev.putalpha(dev.getchannel("A").point(lambda v: int(v * alpha)))
-    canvas.alpha_composite(dev, (cx - DC, cy - DC))
+    layer, wrists = device_frame(fr)
+    place_held(canvas, layer, wrists, cx, cy, alpha)
 
 # ---------------------------------------------------------------- captions
 
@@ -237,7 +318,7 @@ def score_chip(canvas, fr):
     s = "TILT %+.0f°" % tilt
     f = font(24, "demi")
     w = f.getlength(s) + 40
-    x, y = DEVICE_POS[0] - w / 2, DEVICE_POS[1] + 438
+    x, y = DEVICE_POS[0] - w / 2, DEVICE_POS[1] + 390
     d.rounded_rectangle((x, y, x + w, y + 42), 21, fill=(24, 30, 62))
     d.text((x + 20, y + 6), s, font=f, fill=MUTED)
 
@@ -268,7 +349,7 @@ def title_card(canvas, t, dur, end=False):
         x = (W - url_w) / 2
         d.rounded_rectangle((x, y0 + 340, x + url_w, y0 + 410), 35, fill=(30, 36, 70))
         d.text((x + 35, y0 + 351), REPO, font=f, fill=YELLOW)
-        centred("More games coming soon.", font(30, "regular"), y0 + 450, MUTED)
+        centred("Also on the board: Knife Edge.", font(30, "regular"), y0 + 450, MUTED)
     layer.putalpha(layer.getchannel("A").point(lambda v: int(v * a)))
     canvas.alpha_composite(layer)
 

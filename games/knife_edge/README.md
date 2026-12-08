@@ -2,6 +2,11 @@
 
 Turn the board like a steering wheel to fly a jet through the slots in blast doors.
 
+![Knife Edge promo](media/knife_edge_promo.gif)
+
+[Full promo video (MP4)](media/knife_edge_promo.mp4), made from a simulated game with
+`tools/promo/knife_edge_promo.py`.
+
 You fly a jet down the inside of a huge spaceship, seen from behind: banded hull plating, ribs
 with warning lamps and vents, and glowing conduits with light pulses racing along them rush past,
 while round blast doors (bevelled rims, hazard chevrons, bolts) come at you out of the distance. Each door has one narrow slot at some angle:
