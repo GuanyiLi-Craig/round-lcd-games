@@ -1,0 +1,125 @@
+---
+name: round-lcd-tilt-game
+description: Build a new motion-controlled game for the Waveshare RP2040-Touch-LCD-1.28 (240x240 round GC9A01 screen + QMI8658 accelerometer/gyro, MicroPython) in this repo - tilt steering, shake buttons, round-screen layout, deploying, screenshots, the desktop simulator and promo videos. Use when adding or changing a game under games/, when motion input feels noisy, laggy, drifting or "sometimes doesn't respond", or when making a video of a game.
+---
+
+# Tilt games for the round LCD board
+
+Gap Glider (`games/gap_glider/gap_glider.py`) is the worked example of everything here; copy from
+it rather than starting blank. Read `references/motion-filtering.md` before writing any input
+code: raw sensor values are too noisy and biased to steer with directly.
+
+## The board, in facts that matter
+
+- 240 x 240 RGB565 screen, but only the circle of radius 120 around (120, 120) is visible. A
+  full frame takes about 30 ms to send (SPI at 62.5 MHz), so ~30 fps at best.
+- No working touch. Inputs are tilt (accelerometer + gyro) and shakes. There's a RESET button.
+- Sensor axes vs the screen (measured): screen-up = sensor **-X**, screen-right = **-Y**, out of
+  the screen = **-Z**. Raw units: accel 8192 counts/g (±4 g), gyro 32 counts per deg/s (±1024).
+- This unit's sensor is biased: the gyro reads about 2.4 deg/s on Y when still, and the
+  accelerometer reads about 1.13 g at rest. Measure both at start-up; never hard-code them.
+- One sensor read over I2C takes about 0.66 ms.
+- MicroPython 1.29 on a plain RP2040: ~200 KB RAM free. One 240 x 240 frame buffer is 115 KB, so
+  keep exactly one, allocate it once, and avoid creating objects per frame in hot loops.
+
+## Repo conventions
+
+- One game per folder: `games/<name>/<name>.py`, plus `games/<name>/README.md`. The board gets it
+  as `/<name>.py`.
+- The module defines `main()` and does **not** start playing on import (end the file with
+  `if __name__ == "__main__": main()`). `main.py` calls `main()`; the screenshot tool and the
+  simulator import the module to call its drawing functions.
+- Keep the frame in a module-level `buf` with `fb = framebuf.FrameBuffer(buf, 240, 240, framebuf.RGB565)`.
+- Colours via `gc9a01.rgb(r, g, b)` (it byte-swaps for the panel; don't build RGB565 by hand).
+- Save files with the game's name in them (`<name>_best.txt`) so games don't clobber each other.
+- Tuning constants (speeds, angles, thresholds) go at the top of the file with a comment each.
+- Add the game to the table in the top-level `README.md`.
+
+## Game loop skeleton
+
+```python
+lcd = GC9A01(brightness=0.8)
+buf = bytearray(WIDTH * HEIGHT * 2)
+fb = framebuf.FrameBuffer(buf, WIDTH, HEIGHT, framebuf.RGB565)
+imu = QMI8658(I2C(1, scl=Pin(7), sda=Pin(6), freq=400_000))
+
+def main():
+    while True:
+        t_prev = time.ticks_us()
+        while True:                       # one round
+            now = time.ticks_us()
+            dt = min(time.ticks_diff(now, t_prev) / 1e6, 0.05)   # clamp: a GC pause mustn't teleport things
+            t_prev = now
+            sample()                      # update the filtered tilt (see the reference)
+            ...update world with dt...
+            ...draw into fb...
+            lcd.show(buf, sample, rows=40)   # sample() runs between 40-row strips, ~every 5 ms
+```
+
+- Always pass `sample` as the `between` callback of `lcd.show`: the frame takes 30 ms, and the
+  gyro must be integrated often or fast turns are lost.
+- Move things by speed x `dt`, never per frame, so the game plays the same at any frame rate.
+- For screens that change only in a band (a blinking hint, a gauge), redraw that band and send
+  only those rows: `lcd.show(buf, y0=..., y1=...)` (full width is much faster than a narrow window).
+
+## Designing the controls
+
+- **Position control beats speed control for tilt.** Map tilt angle to where the thing *is*
+  (`target = tilt / MAX_TILT * range`, then ease towards it), not to how fast it moves. With speed
+  control a 1 degree error in the "level" angle makes it drift forever, and players read that as
+  "up/down sometimes doesn't work". Gap Glider uses 16 degrees for the full range.
+- Take "level" from how the player holds the board during a 3-2-1 countdown (average the filtered
+  angle after the first ~0.8 s). Show whether they're steady (see the reference) and use only the
+  steady moments to measure the gyro offset.
+- Ease towards the target with `x += (target - x) * min(1, dt * FOLLOW)` (FOLLOW ~ 10-15 per
+  second). That removes remaining jitter without feeling laggy.
+- Use shakes for "buttons" (restart, confirm): several strong strokes within a short window, so a
+  bump or the crash itself doesn't trigger it. Ignore the first ~0.8 s after the screen appears.
+- Difficulty in steps (levels) reads better than a smooth ramp; announce each level on screen and
+  ease into the new speed over about a second. Cap it.
+- Random layouts: enforce a minimum change between consecutive items and bounce off the limits
+  instead of clamping, or items pile up at the limit (clamping made a third of Gap Glider's gaps
+  the same height as the one before).
+
+## Designing for the round screen
+
+- Anything outside radius ~112 is cut off or hard to read. A line of text at height y from the
+  centre can be at most `2 * sqrt(112**2 - y**2)` px wide; the 8 x 8 font is 8 px per character
+  (scaled text is 8 x scale).
+- Rectangles look wrong on a circle: use round panels (`fb.ellipse(..., True)`), rounded pills
+  for badges, rings of dots for progress (see `rim_dots`, `progress_ring`, `pill`, `bezel` in Gap
+  Glider) and gauges along the rim.
+- A thin ring at radius 118-119 (`bezel()`) makes the edge look intentional.
+- Big score at the top in a pill; transient banners just below the centre.
+- Keep the 8 x 8 font at scale 1 for small print, 2-5 for headings; draw a dark pill behind text
+  that sits over moving scenery.
+
+## Checking your work
+
+1. Deploy: `tools/deploy.sh <name>` (set `GAME = "<name>"` in `main.py` to start it at power-up).
+2. Errors: `python3 tools/pyb.py run games/<name>/<name>.py 15` runs it for 15 s and prints any
+   traceback (a timeout at the end just means it was still running).
+3. Look at a screen without a camera:
+   `uv run --no-project --with pillow python tools/screenshot.py <name> "<calls to your drawing functions>" out.png`
+   then read the PNG. Check every screen this way, especially text near the edge.
+4. Check the sensor numbers on the board (noise, offset, drift at rest) with a small script run
+   by `pyb.py run`; see the reference for what good looks like.
+5. A soft reset doesn't reset pins or clocks; confirm display changes with a real power cycle.
+
+## Simulator and promo video
+
+- `tools/sim/board.py` replaces `framebuf`, `machine`, `time`, `gc9a01` and `qmi8658` so a game
+  file runs unchanged in desktop Python (needs numpy) with a virtual clock. `Pose` is the
+  simulated hand: set `pose.target` (degrees the top edge is raised) and it follows with a short
+  lag and a little tremor; `pose.shake = (from_us, until_us)` shakes it.
+- For a new game, copy `tools/sim/gap_glider_play.py`: wrap the game's phase functions to know
+  what's on screen, read game state from the drawing calls (e.g. wrap `hud`), steer with an
+  autopilot, and stop by raising an exception from `board.display.on_frame`. Run it inside a temp
+  directory so save files don't land in the repo.
+- `tools/promo/gap_glider_promo.py` turns a run into a captioned 1080p MP4 plus a README GIF
+  (`uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python ...`). Cut the run
+  into segments (sim start, sim end, speed, caption); keep each segment's start after the previous
+  one's end, and check stills (`ffmpeg -ss T -i video.mp4 -frames:v 1 still.png`) before
+  publishing.
+- The simulator's shapes are close to MicroPython's framebuf but not pixel-exact. Final layout
+  checks belong on the board (`tools/screenshot.py`).

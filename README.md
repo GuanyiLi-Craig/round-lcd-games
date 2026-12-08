@@ -42,6 +42,11 @@ the drivers and `main.py`). Set `PICO_PORT` if the board isn't the first `/dev/c
 
 ## Adding a game
 
+Claude Code users: the project skill in `.claude/skills/round-lcd-tilt-game/` covers all of this,
+plus how to filter the motion sensor's noisy data for steering
+([motion-filtering.md](.claude/skills/round-lcd-tilt-game/references/motion-filtering.md)).
+
+
 - Make `games/<name>/<name>.py` with a `main()` that runs the game. Don't start playing on import:
   `main.py` calls `main()`, and `tools/screenshot.py` imports the module to draw single frames.
 - Draw into a 240 x 240 RGB565 `framebuf` kept in a global `buf` and send it with `lcd.show(buf)`.
