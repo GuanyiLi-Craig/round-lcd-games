@@ -102,7 +102,9 @@ Keep it to a few lines for the game they picked, from its README in `games/<name
 - Hold the board the way it's comfortable during the 3-2-1 countdown; that becomes "level".
 - Gap Glider: tip the top edge up to climb, down to dive. Knife Edge: hold it up facing you and
   turn it like a steering wheel to line the wings up with the slot.
-- After a crash, give it a few firm shakes for the next round. RESET also restarts.
+- After a crash, shake it hard (4 strong strokes) for the next round. RESET also restarts.
+- Left still on the score screen it dims after 20 s and goes into power-saving mode after 60 s
+  (screen off). Picking it up wakes it.
 - Power: any USB port or a USB power bank. The board has a battery connector too.
 
 ## Windows

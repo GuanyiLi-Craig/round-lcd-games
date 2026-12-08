@@ -13,8 +13,9 @@ motion sensor, plain RP2040, MicroPython 1.29). Played by tilting, turning and s
 
 - `games/<name>/<name>.py` (plus helpers such as `knife_edge_scene.py`) and a README per game;
   the board gets every file in its root.
-- `lib/`: `gc9a01.py` (display), `qmi8658.py` (sensor), `screen.py` (the frame buffer and a
-  4.6 KB `scratch` buffer, both allocated before a game loads).
+- `lib/`: `gc9a01.py` (display, with `sleep()`/`wake()`), `qmi8658.py` (sensor), `screen.py`
+  (the frame buffer and a 4.6 KB `scratch` buffer, both allocated before a game loads, and `Idle`,
+  the dim-then-power-saving logic for screens that wait for the player).
 - `main.py`: starts `GAME`, logs any error to `error_log.txt` on the board, then restarts.
   The repo's copy says `gap_glider`; the board's copy may name another game. Leave that as it is.
 - `tools/`: `pyb.py` (run code / copy files over USB, standard library only), `deploy.sh`,

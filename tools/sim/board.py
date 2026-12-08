@@ -73,7 +73,7 @@ class FrameBuffer:
     def __init__(self, buf, w, h, fmt):
         self.w, self.h, self.fmt, self.buf = w, h, fmt, buf
         if fmt == RGB565:
-            self.a = np.frombuffer(buf, dtype="<u2").reshape(h, w)
+            self.a = np.frombuffer(buf, dtype="<u2", count=w * h).reshape(h, w)   # like framebuf, a bigger buffer is fine
         elif fmt != MONO_VLSB:
             raise ValueError("format not simulated")
 
@@ -246,6 +246,12 @@ def _make_gc9a01():
 
         def brightness(self, level):
             display.level = level
+
+        def sleep(self):
+            display.level = 0
+
+        def wake(self):
+            pass
 
         def show(self, buf, between=None, x0=0, y0=0, x1=WIDTH - 1, y1=HEIGHT - 1, rows=16):
             display.send(buf, between, x0, y0, x1, y1, rows)

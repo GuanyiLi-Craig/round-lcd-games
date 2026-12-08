@@ -18,7 +18,7 @@ import array
 import framebuf
 from machine import Pin, I2C
 from gc9a01 import WIDTH, HEIGHT, rgb
-from screen import lcd, buf, fb
+from screen import lcd, buf, fb, Idle, BRIGHT, SLEEP_POLL_MS
 from qmi8658 import QMI8658, GYRO_LSB_PER_DPS, ACC_LSB_PER_G
 
 # Controls
@@ -544,7 +544,7 @@ def game_over(score, best, new_best, scene):
     else:
         text("BEST %d" % best, CX, CY + 8, DIM)
     fb.hline(CX - 50, CY + 26, 100, EDGE)
-    text("SHAKE TO", CX, CY + 34, TEXT)
+    text("SHAKE HARD TO", CX, CY + 34, TEXT)
     text("PLAY AGAIN", CX, CY + 45, TEXT)
     bezel()
     lcd.show(buf)
@@ -562,9 +562,9 @@ def shake_hint(phase):
 
 # Shake to restart: the accelerometer minus its slow average (gravity) is the jolt. Measured on
 # this board: holding still < 0.15 g, gentle shaking 0.8-2.8 g, hard shaking 3-6 g.
-RESTART_JOLT = 0.8    # g: one shake stroke
-RESTART_STROKES = 3   # strokes needed ...
-RESTART_WINDOW = 1.5  # ... within this many seconds
+RESTART_JOLT = 1.6    # g: one shake stroke (hard: picking it up or a tap is well under 1 g)
+RESTART_STROKES = 4   # strokes needed ...
+RESTART_WINDOW = 1.6  # ... within this many seconds
 
 
 def wait_for_shake():
@@ -576,9 +576,9 @@ def wait_for_shake():
     t0 = time.ticks_ms()
     t_hint = t0
     phase = 0
-    dimmed = False
+    idle = Idle()                         # dims, then power saving, while it lies still
     while True:
-        time.sleep_ms(4)
+        time.sleep_ms(SLEEP_POLL_MS if idle.asleep else 4)
         r = imu.read_raw()
         d2 = 0
         for i in range(3):
@@ -587,22 +587,24 @@ def wait_for_shake():
             grav[i] += 0.03 * d
         jolt = math.sqrt(d2) / ACC_LSB_PER_G
         now = time.ticks_ms()
+        if idle.update(jolt):                 # woke from power saving: start the shake afresh
+            t0, strokes, armed, peak = now, [], False, 0.0
+            continue
+        if idle.asleep:
+            continue
         if time.ticks_diff(now, t_hint) > 220:
             t_hint = now
             phase ^= 1
             shake_hint(phase)
         if time.ticks_diff(now, t0) < 800:     # let the crash jolt and grip settle
             continue
-        if not dimmed and time.ticks_diff(now, t0) > 60_000:
-            lcd.brightness(0.15)
-            dimmed = True
         if armed and jolt > RESTART_JOLT:
             armed = False
             peak = jolt
             strokes.append(now)
             strokes = [t for t in strokes if time.ticks_diff(now, t) < RESTART_WINDOW * 1000]
             if len(strokes) >= RESTART_STROKES:
-                lcd.brightness(0.8)
+                lcd.brightness(BRIGHT)
                 return
         elif not armed:
             peak = max(peak, jolt)

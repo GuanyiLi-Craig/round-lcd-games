@@ -10,8 +10,8 @@ A tilt-controlled side-scroller: fly a little bird through the gaps.
 The bird stays in the middle; blocks scroll in from the right and tilting the board slides the
 world up or down past it. Tip the top edge up to climb, down to sink; don't touch the spiky
 ceiling or the ground. The 3-2-1 countdown starts the tilt afresh and takes how you hold the board in its last 1.5 s as level, so the bird starts centred.
-A crash blows the bird up and shows the score; give the board a few firm shakes for a BOOM and
-the next round (RESET also works). Best score is stored in `gap_glider_best.txt` on the board. The screen on
+A crash blows the bird up and shows the score; shake the board hard (4 strong strokes within 1.6 s) for
+a BOOM and the next round (RESET also works). Left lying still on the score screen, the screen dims after 20 s and goes into power-saving mode (backlight and display off) after 60 s; pick the board up to wake it. Best score is stored in `gap_glider_best.txt` on the board. The screen on
 this board has no touch: the touch controller never answered on I2C or its interrupt pin.
 
 The bird's height follows the tilt directly: hold an angle and it stays at that height;

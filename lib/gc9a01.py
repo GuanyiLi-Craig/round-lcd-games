@@ -94,6 +94,19 @@ class GC9A01:
     def brightness(self, level):
         self.bl.duty_u16(int(max(0.0, min(1.0, level)) * 65535))
 
+    def sleep(self):
+        """Backlight off, display off, panel in sleep mode (its lowest power state)."""
+        self.brightness(0)
+        self.cmd(0x28)  # display off
+        self.cmd(0x10)  # sleep in
+        time.sleep_ms(5)
+
+    def wake(self):
+        """Out of sleep; set the brightness again afterwards."""
+        self.cmd(0x11)  # sleep out
+        time.sleep_ms(120)
+        self.cmd(0x29)  # display on
+
     def cmd(self, c, data=b""):
         self.cs(0)
         self.dc(0)

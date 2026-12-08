@@ -94,6 +94,11 @@ def main():
   second). That removes remaining jitter without feeling laggy.
 - Use shakes for "buttons" (restart, confirm): several strong strokes within a short window, so a
   bump or the crash itself doesn't trigger it. Ignore the first ~0.8 s after the screen appears.
+  The games use 4 strokes over 1.6 g within 1.6 s: picking the board up stays well under 1 g.
+- Any screen that waits for the player must save power: feed the movement reading to
+  `screen.Idle` (dims after 20 s still, then power-saving mode: backlight and panel off, poll the
+  sensor every `SLEEP_POLL_MS`). When `update()` returns True the screen just woke: reset any
+  shake counting so the wake-up movement doesn't count.
 - Difficulty in steps (levels) reads better than a smooth ramp; announce each level on screen and
   ease into the new speed over about a second. Cap it.
 - Random layouts: enforce a minimum change between consecutive items and bounce off the limits
