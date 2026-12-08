@@ -2,8 +2,8 @@
 
     uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tools/promo/setup_video.py
 
-Writes media/setup_with_mac.mp4 (1920x1080, 30 fps) and media/setup_with_mac.jpg (the picture the
-README links from). Everything is drawn here: the laptop and the app window are illustrations, the
+Writes media/setup_with_mac.mp4 (1920x1080, 30 fps), media/setup_with_mac.gif (plays in the
+README) and media/setup_with_mac.jpg (a still). Everything is drawn here: the laptop and the app window are illustrations, the
 gameplay at the end is the real knife_edge.py in the simulator. PROMPT must match README.md.
 """
 import math
@@ -370,6 +370,12 @@ def main():
     d.polygon([(W - 255, H - 285), (W - 255, H - 175), (W - 170, H - 230)], fill=(14, 17, 30))
     poster.resize((960, 540), Image.LANCZOS).save(os.path.join(OUT, "setup_with_mac.jpg"), quality=88)
     print("saved poster")
+
+    gif = os.path.join(OUT, "setup_with_mac.gif")       # plays on the GitHub page itself
+    vf = ("fps=8,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];"
+          "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle")
+    subprocess.run([ff, "-y", "-loglevel", "error", "-i", mp4, "-vf", vf, gif], check=True)
+    print("saved", gif, "%.1f MB" % (os.path.getsize(gif) / 1e6))
 
 
 if __name__ == "__main__":
