@@ -162,6 +162,14 @@ class FrameBuffer:
         for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
             self.line(ax, ay, bx, by, c)
 
+    def blit(self, src, x, y, key=-1):
+        x, y = int(x), int(y)
+        for yy in range(src.h):
+            for xx in range(src.w):
+                v = int(src.a[yy, xx])
+                if v != key:
+                    self._rect(x + xx, y + yy, 1, 1, v)
+
     def text(self, s, x, y, c=1):
         x, y = int(x), int(y)
         for ch in s:

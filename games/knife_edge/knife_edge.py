@@ -1,7 +1,8 @@
 """Knife Edge: turn the board like a steering wheel to fly a plane through slots in walls.
 
-You see the plane from behind as walls rush towards you out of the distance. Each wall has one
-narrow slot at some angle; turn the board until the plane's wings line up with it. The slot's
+You fly a jet down a long tunnel, seen from behind, as blast doors rush towards you out of the
+distance. Each door has one narrow slot at some angle; turn the board until the jet's wings
+line up with it. The slot's
 outline turns green when the wings fit. Touching a wall is a crash.
 
 Hold the board up facing you (not flat on a table): the turn is read from which way gravity
@@ -46,16 +47,27 @@ SLOT_RANGE = 80                         # slot angles stay within +-this (0 = le
 
 CX, CY = WIDTH // 2, HEIGHT // 2
 
-SKY = rgb(10, 12, 30)
-STAR = rgb(150, 165, 215)
-WALL_COLORS = ((70, 200, 210), (215, 90, 190), (240, 160, 60))
+SKY = rgb(8, 10, 18)              # tunnel interior; shade() fades colours towards (8, 10, 18)
+SEAM = rgb(34, 40, 58)
+END_GLOW = rgb(190, 225, 255)
+END_HALO = rgb(40, 60, 95)
+RIB = (120, 132, 160)
+LAMP = (255, 170, 60)
+# Blast doors: (metal, accent stripe)
+WALL_COLORS = (((96, 104, 124), (255, 150, 40)), ((104, 98, 116), (230, 60, 60)), ((88, 106, 118), (70, 200, 230)))
 FIT = rgb(80, 230, 110)
 MISS = rgb(255, 120, 70)
-PLANE = rgb(235, 238, 248)
-PLANE_DARK = rgb(120, 130, 160)
+HULL = rgb(196, 202, 216)
+HULL_DARK = rgb(112, 120, 140)
+CANOPY = rgb(40, 90, 150)
+NOZZLE = rgb(56, 58, 68)
+JET = rgb(140, 210, 255)
+JET_HOT = rgb(225, 245, 255)
+JET_HALO = rgb(30, 70, 120)
 FLAME = rgb(255, 170, 50)
 TIP_L = rgb(255, 60, 60)
 TIP_R = rgb(60, 255, 120)
+PLANE = HULL
 WHITE = rgb(255, 255, 255)
 BLACK = rgb(0, 0, 0)
 TEXT = rgb(230, 235, 250)
@@ -196,30 +208,63 @@ def pill(cx, y, w, h, color):
 
 
 def shade(c, k):
-    """Colour c (r, g, b) faded towards the sky by k (0 = full colour, 1 = sky)."""
-    return rgb(int(c[0] + (10 - c[0]) * k), int(c[1] + (12 - c[1]) * k), int(c[2] + (30 - c[2]) * k))
+    """Colour c (r, g, b) faded into the dark of the tunnel by k (0 = full colour, 1 = gone)."""
+    return rgb(int(c[0] + (8 - c[0]) * k), int(c[1] + (10 - c[1]) * k), int(c[2] + (18 - c[2]) * k))
 
 # ---------------------------------------------------------------- scenery
 
-stars = [[random.uniform(-1.4, 1.4), random.uniform(-1.4, 1.4), random.uniform(Z_GONE, Z_FAR)] for _ in range(24)]
+# A round tunnel: seams running along it (lines from the far end out to the edge), ribs every
+# RIB_GAP world units that rush towards you, warning lamps on the ribs, and a light at the end.
+# Colours and directions are worked out once here: floats are slow on this chip.
+RIB_GAP = 1.0
+SEAMS = 12
+_SEAM = [(int(256 * math.cos(2 * math.pi * (i + 0.5) / SEAMS)), int(256 * math.sin(2 * math.pi * (i + 0.5) / SEAMS)))
+         for i in range(SEAMS)]
+FOG_STEPS = 16
+_RIB_COL = [shade(RIB, 0.35 + 0.6 * i / (FOG_STEPS - 1)) for i in range(FOG_STEPS)]
+_LAMP_ON = [shade(LAMP, 0.8 * i / (FOG_STEPS - 1)) for i in range(FOG_STEPS)]
+_LAMP_OFF = [shade(LAMP, 0.5 + 0.45 * i / (FOG_STEPS - 1)) for i in range(FOG_STEPS)]
+_R_END = int(F * WALL_R / Z_FAR)
+travel = 0.0
 
 
-def move_stars(dz):
-    for s in stars:
-        s[2] -= dz
-        if s[2] < Z_GONE:
-            s[0], s[1], s[2] = random.uniform(-1.4, 1.4), random.uniform(-1.4, 1.4), Z_FAR
+def move_tunnel(dz):
+    global travel
+    travel = (travel + dz) % (RIB_GAP * 4)
 
 
-def draw_stars():
-    for x, y, z in stars:
-        k = F / z
-        sx, sy = CX + int(x * k), CY + int(y * k)
-        if z < 3:                                  # close stars streak outwards
-            k2 = F / (z + 0.25)
-            fb.line(CX + int(x * k2), CY + int(y * k2), sx, sy, STAR)
-        else:
-            fb.pixel(sx, sy, STAR)
+def draw_tunnel(t, hidden=False):
+    """hidden: a door already fills the screen, so only the far end shows through its slot."""
+    fb.fill(SKY)
+    fb.ellipse(CX, CY, _R_END + 4, _R_END + 4, END_HALO, True)
+    fb.ellipse(CX, CY, _R_END - 7, _R_END - 7, END_GLOW, True)
+    for c, s in _SEAM:
+        fb.line(CX + (c * _R_END >> 8), CY + (s * _R_END >> 8), CX + (c * 175 >> 8), CY + (s * 175 >> 8), SEAM)
+    if hidden:
+        return
+    phase = travel % RIB_GAP
+    j = int((Z_FAR + phase) / RIB_GAP)
+    blink = int(t * 4) % 2
+    n0 = int(travel / RIB_GAP)
+    while j > 0:                                   # far to near
+        z = j * RIB_GAP - phase
+        j -= 1
+        if z > Z_FAR or z < Z_GONE:
+            continue
+        r = int(F * WALL_R / z)
+        if r > 175:
+            break
+        f = int((z - 1.0) * (FOG_STEPS - 1) / (Z_FAR - 1.0))
+        f = 0 if f < 0 else (FOG_STEPS - 1 if f >= FOG_STEPS else f)
+        fb.ellipse(CX, CY, r, r, _RIB_COL[f])
+        if r > 60:
+            fb.ellipse(CX, CY, r - 1, r - 1, _RIB_COL[f])
+        lamp = (_LAMP_ON if (j + n0 + blink) % 2 else _LAMP_OFF)[f]
+        size = 2 if r < 60 else 3
+        rr = r - 3
+        for i in range(0, SEAMS, 3):
+            c, s = _SEAM[i]
+            fb.fill_rect(CX + (c * rr >> 8) - 1, CY + (s * rr >> 8) - 1, size, size, lamp)
 
 
 def slot_corners(z, ang, hw):
@@ -304,16 +349,73 @@ def draw_wall(w, lv, front):
     a1, b1 = hl / abs(c), -sn / c
     a2, b2 = hwp / abs(sn), c / sn
     fog = max(0.0, min(1.0, (z - 1.5) / (Z_FAR - 1.5)))
-    _wall_rows(fb.hline, CX, CY, min(int(R), 400), shade(color, fog * 0.85),
+    metal, accent = color
+    _wall_rows(fb.hline, CX, CY, min(int(R), 400), shade(metal, fog * 0.85),
                int(-a1 * k), int(a1 * k), int(b1 * k), int(-a2 * k), int(a2 * k), int(b2 * k))
     if R < 400:
-        fb.ellipse(CX, CY, int(R), int(R), shade(color, fog * 0.85 + (1 - fog) * 0.4))
+        fb.ellipse(CX, CY, int(R), int(R), shade(metal, fog * 0.85 + (1 - fog) * 0.45))
+    ri = int(R * 0.86)                             # warning stripe around the door
+    if ri < 200:
+        col = shade(accent, fog * 0.85)
+        for d in range(1 if R < 40 else 3):
+            fb.ellipse(CX, CY, ri - d, ri - d, col)
     if front is not None:                          # the next wall: slot outline says fit / no fit
         fb.poly(CX, CY, slot_corners(z, ang, hw), FIT if front else MISS)
 
 
-_wing = array.array("h", [0] * 8)
-_fin = array.array("h", [0] * 8)
+@micropython.viper
+def _rotate(dst, src, n: int, c: int, s: int):
+    """dst = src (x, y pairs, signed 16-bit) turned by the angle with cos c and sin s (x 1024)."""
+    d = ptr16(dst)
+    p = ptr16(src)
+    for i in range(n):
+        u = int(p[2 * i])
+        v = int(p[2 * i + 1])
+        if u > 32767:
+            u -= 65536
+        if v > 32767:
+            v -= 65536
+        d[2 * i] = ((u * c - v * s) >> 10) & 0xFFFF
+        d[2 * i + 1] = ((u * s + v * c) >> 10) & 0xFFFF
+
+
+_SPAN = int(SPAN * F / Z_PLANE)
+# The jet from behind, in pixels, x along the right wing, y down the screen.
+_WING = array.array("h", (-_SPAN, -1, -11, -4, 11, -4, _SPAN, -1, _SPAN, 2, 11, 5, -11, 5, -_SPAN, 2))
+_FIN_L = array.array("h", (-4, -6, -8, -6, -13, -15, -10, -16))
+_FIN_R = array.array("h", (4, -6, 8, -6, 13, -15, 10, -16))
+_HULL = array.array("h", (-12, 0, -9, -7, 0, -10, 9, -7, 12, 0, 9, 7, 0, 9, -9, 7))
+# Points that get a circle or a light: canopy, left engine, right engine, left tip, right tip.
+_SPOTS = array.array("h", (0, -7, -5, 4, 5, 4, -_SPAN, 0, _SPAN, 0))
+_w = array.array("h", _WING)
+_t = array.array("h", _FIN_L)
+_h = array.array("h", _HULL)
+_p = array.array("h", _SPOTS)
+
+
+def draw_plane(ang, t):
+    """A jet seen from behind: tapered wings, a hull with a canopy, twin canted tail fins and two
+    engines glowing at you. Turned `ang` degrees clockwise."""
+    a = math.radians(ang)
+    c, s = int(1024 * math.cos(a)), int(1024 * math.sin(a))
+    _rotate(_w, _WING, 8, c, s)
+    fb.poly(CX, CY, _w, HULL, True)
+    _rotate(_t, _FIN_L, 4, c, s)
+    fb.poly(CX, CY, _t, HULL_DARK, True)
+    _rotate(_t, _FIN_R, 4, c, s)
+    fb.poly(CX, CY, _t, HULL_DARK, True)
+    _rotate(_h, _HULL, 8, c, s)
+    fb.poly(CX, CY, _h, HULL, True)
+    _rotate(_p, _SPOTS, 5, c, s)
+    fb.ellipse(CX + _p[0], CY + _p[1], 3, 2, CANOPY, True)
+    hot = int(t * 24) % 2
+    for i in (2, 4):                                   # engines
+        x, y = CX + _p[i], CY + _p[i + 1]
+        fb.ellipse(x, y, 4, 4, JET_HALO if hot else NOZZLE, True)
+        fb.ellipse(x, y, 3, 3, NOZZLE, True)
+        fb.ellipse(x, y, 2, 2, JET_HOT if hot else JET, True)
+    fb.fill_rect(CX + _p[6] - 2, CY + _p[7] - 2, 4, 4, TIP_L)
+    fb.fill_rect(CX + _p[8] - 2, CY + _p[9] - 2, 4, 4, TIP_R)
 
 
 def _rot(dst, pts, c, s):
@@ -321,21 +423,6 @@ def _rot(dst, pts, c, s):
         dst[2 * i] = int(u * c - v * s)
         dst[2 * i + 1] = int(u * s + v * c)
 
-
-def draw_plane(ang, t):
-    """The plane from behind: wings, a tail fin, the engine glow."""
-    a = math.radians(ang)
-    c, s = math.cos(a), math.sin(a)
-    span = SPAN * F / Z_PLANE
-    th = THICK * F / Z_PLANE
-    _rot(_wing, ((-span, -th), (span, -th), (span, th), (-span, th)), c, s)
-    fb.poly(CX, CY, _wing, PLANE, True)
-    _rot(_fin, ((-2, 0), (2, 0), (1, -13), (-1, -13)), c, s)
-    fb.poly(CX, CY, _fin, PLANE_DARK, True)
-    fb.ellipse(CX, CY, 9, 9, PLANE, True)
-    fb.ellipse(CX, CY, 5, 5, FLAME if int(t * 20) % 2 else YELLOW, True)
-    fb.fill_rect(CX + int(-span * c) - 2, CY + int(-span * s) - 2, 4, 4, TIP_L)
-    fb.fill_rect(CX + int(span * c) - 2, CY + int(span * s) - 2, 4, 4, TIP_R)
 
 # ---------------------------------------------------------------- game rules
 
@@ -387,8 +474,7 @@ def save_best(n):
 
 def draw_scene(walls, plane_ang, t, lv, front=None):
     """Walls behind the plane far to near, the plane, then walls already past it (in front)."""
-    fb.fill(SKY)
-    draw_stars()
+    draw_tunnel(t, bool(walls) and F * WALL_R / walls[0][0] > 175)
     nxt = _next_wall(walls)
     for w in reversed(walls):                      # the list runs near to far
         if w[0] > Z_PLANE:
@@ -408,27 +494,47 @@ def _next_wall(walls):
     return None
 
 
-_bar = array.array("h", [0] * 8)
+# Rim marks: two bars (both ends of the slot) and two ticks (the wing tips), at angle 0.
+_BAR = array.array("h", (96, -4, 113, -4, 113, 4, 96, 4))
+_BAR2 = array.array("h", (-96, 4, -113, 4, -113, -4, -96, -4))
+_TICK = array.array("h", (84, 0, 93, 0, -84, 0, -93, 0))
+_bar = array.array("h", _BAR)
+_bar2 = array.array("h", _BAR2)
+_tick = array.array("h", _TICK)
 
 
 def guide(slot_ang, plane_ang, ok):
     """Marks on the rim at both ends of the next slot (so its angle is readable while the wall is
     still far away), and small white ticks where the wing tips point. Green when they line up."""
     color = FIT if ok else MISS
-    for k in (0, 180):
-        a = math.radians(slot_ang + k)
-        c, s = math.cos(a), math.sin(a)
-        _rot(_bar, ((96, -4), (113, -4), (113, 4), (96, 4)), c, s)
-        fb.poly(CX, CY, _bar, color, True)
-        a = math.radians(plane_ang + k)
-        c, s = math.cos(a), math.sin(a)
-        fb.line(CX + int(84 * c), CY + int(84 * s), CX + int(93 * c), CY + int(93 * s), WHITE)
+    a = math.radians(slot_ang)
+    c, s = int(1024 * math.cos(a)), int(1024 * math.sin(a))
+    _rotate(_bar, _BAR, 4, c, s)
+    fb.poly(CX, CY, _bar, color, True)
+    _rotate(_bar2, _BAR2, 4, c, s)
+    fb.poly(CX, CY, _bar2, color, True)
+    a = math.radians(plane_ang)
+    _rotate(_tick, _TICK, 4, int(1024 * math.cos(a)), int(1024 * math.sin(a)))
+    fb.line(CX + _tick[0], CY + _tick[1], CX + _tick[2], CY + _tick[3], WHITE)
+    fb.line(CX + _tick[4], CY + _tick[5], CX + _tick[6], CY + _tick[7], WHITE)
+
+
+_score_img = [None, None, 0]      # [score shown, framebuf, width]: the big digits, drawn once
 
 
 def hud(score, lv):
     s = str(score)
     pill(CX, 8, max(44, len(s) * 24 + 20), 32, PANEL)
-    text(s, CX, 12, WHITE, 3)
+    if _score_img[0] != score:
+        w = len(s) * 24
+        b = bytearray(w * 24 * 2)
+        img = framebuf.FrameBuffer(b, w, 24, framebuf.RGB565)
+        img.fill(PANEL)
+        px, _ = _pixels(s)
+        for x, y in px:
+            img.fill_rect(x * 3, y * 3, 3, 3, WHITE)
+        _score_img[0], _score_img[1], _score_img[2] = score, img, w
+    fb.blit(_score_img[1], CX - _score_img[2] // 2, 12)
     text("MAX" if lv == MAX_LEVEL else "LV %d" % lv, CX, 42, YELLOW if lv == MAX_LEVEL else DIM)
     bezel()
 
@@ -477,7 +583,7 @@ def countdown(best):
                 ng += 1
         level = wrap(ref + roll_sum / n) if n else roll
         ang += (plane_target(level) - ang) * min(1.0, dt * FOLLOW)
-        move_stars(1.2 * dt)
+        move_tunnel(1.2 * dt)
         draw_scene(walls, ang, el, 1)
         text("KNIFE EDGE", CX, 46, YELLOW, 2)
         text("turn to fly", CX, 68, DIM)
@@ -492,7 +598,7 @@ def countdown(best):
         text("BEST %d" % best, CX, 204, DIM)
         progress_ring(el / 3, FIT if steady and not flat else MISS)
         bezel()
-        lcd.show(buf, sample, rows=60)
+        lcd.show(buf, sample, rows=80)
     if ng > 20:
         gyro_bias = gsum / ng
     return wrap(ref + roll_sum / n) if n else roll
@@ -545,7 +651,7 @@ def play(best):
                     dead = True
         while walls and walls[0][0] < Z_GONE:
             walls.pop(0)
-        move_stars(dz)
+        move_tunnel(dz)
 
         nxt = _next_wall(walls)
         ok = nxt is not None and fits(ang, nxt[1], lv)
@@ -557,7 +663,7 @@ def play(best):
         hud(score, lv)
         if time.ticks_diff(banner_until, time.ticks_ms()) > 0:
             level_banner(shown, t)
-        lcd.show(buf, sample, rows=60)
+        lcd.show(buf, sample, rows=80)
 
 # ---------------------------------------------------------------- crash, game over, restart
 

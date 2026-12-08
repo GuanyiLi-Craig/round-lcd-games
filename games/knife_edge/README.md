@@ -1,9 +1,10 @@
 # Knife Edge
 
-Turn the board like a steering wheel to fly a plane through slots in the walls.
+Turn the board like a steering wheel to fly a jet through the slots in blast doors.
 
-You see the plane from behind while round walls rush at you out of the distance. Each wall has
-one narrow slot at some angle: turn the board until the wings line up with it. Bars on the rim
+You fly a jet down a long sci-fi tunnel, seen from behind: ribs and warning lamps rush past and
+round blast doors come at you out of the distance. Each door has one narrow slot at some angle:
+turn the board until the wings line up with it. Bars on the rim
 show the next slot's angle long before the wall is close, and turn green (with the slot's
 outline) when the wings fit; the small white ticks show where your wing tips point. Touch a wall
 and you crash. Shake the board for a BOOM and the next round.
@@ -30,7 +31,8 @@ notes in `.claude/skills/round-lcd-tilt-game/references/motion-filtering.md`.
 The walls are drawn row by row with the slot cut out, so you see the walls behind through it. In
 plain MicroPython that took 145 ms for a close wall (no hardware floating point on the RP2040);
 `_wall_rows` is a viper function working in fixed point that fills each row with two `hline`s,
-which brings a whole frame to about 64 ms (16 fps).
+which brings a whole frame to about 57 ms (17 fps). The tunnel's colours are worked out once at
+start-up, and the jet and the rim marks are turned with integer maths in viper (`_rotate`).
 
 ## Run it
 
