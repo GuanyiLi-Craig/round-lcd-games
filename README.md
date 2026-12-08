@@ -165,3 +165,7 @@ uv run --no-project --with numpy --with pillow --with imageio-ffmpeg python tool
 - A soft reset doesn't reset pins or clocks, so check display changes with a real power cycle.
 - Sensor axes: screen-up is the sensor's -X, screen-right -Y, out of the screen -Z. At rest this
   unit reads about 1.12 g and a few deg/s on the gyro, so the games measure both at start-up.
+
+## License
+
+[MIT](LICENSE)
